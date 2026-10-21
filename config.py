@@ -1,6 +1,6 @@
 DB_CONFIG = {
     "host" : "localhost",
-    "user" : "Vitrinei",
+    "user" : "vitrinei",
     "password" : "projeto1",
     "database" : "vitrinei"
 }
