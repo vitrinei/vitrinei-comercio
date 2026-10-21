@@ -1,0 +1,24 @@
+.titulo_inicio {
+    font-family: 'Bahnschrift';
+    font-size: 2.5em;
+    color: #ff0202;
+    text-align: center;
+    margin-top: 20px;
+}
+
+.logo-site {
+    width: 100px;
+    margin-top: 50px;
+    margin-left: 50px;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: linear-gradient(to bottom, #fffeff, #4c1f66);
+    background-attachment: fixed;
+    min-height: 100vh;
+}

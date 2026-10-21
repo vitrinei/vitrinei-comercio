@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+
+{% block conteudo %}
+
+
+<h2>Cadastrar Aluno</h2>
+
+
+<form method="POST" action="/Usuario/cadastrar">
+
+
+    <label>Nome Empresa:</label><br>
+    <input type="text" name="nome empresa" required><br><br>
+
+
+    <label>Nome Proorietario:</label><br>
+    <input type="text" name="nome proprietario" required><br><br>
+
+
+    <label>CNPJ:</label><br>
+    <input type="number" name="CNPJ" required><br><br>
+
+
+    <label>Endereço:</label><br>
+    <input type="text" name="endereco"><br><br>
+
+    <label>CEP:</label><br>
+    <input type="number" name="CEP"><br><br>
+
+    <label>Telefone:</label><br>
+    <input type="number" name="telefone"><br><br>
+
+    <label>Email:</label><br>
+    <input type="email" name="email"><br><br>
+
+    <button type="submit">Cadastrar</button>
+
+
+</form>
+
+
+<br>
+
+
+<a href="/inicio">Voltar para o início</a>
+
+
+{% endblock %}
