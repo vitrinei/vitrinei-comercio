@@ -59,15 +59,17 @@ data_vencimento date,
 status varchar (20) not null
 );
 
-create table cadastro_usuario(
-id_usuario int auto_increment primary key,
-nome_empresa varchar (100) not null,
-nome_proprietario varchar (100) not null,
-CNPJ numeric (50) not null,
-endereco varchar (100) not null,
-CEP numeric (50) not null,
-numero numeric (20) not null,
-email varchar (100) not null);
+CREATE TABLE usuario (
+    id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    cnpj VARCHAR(18) NOT NULL,
+    endereco VARCHAR(100) NOT NULL,
+    cep VARCHAR(9) NOT NULL,
+    numero VARCHAR(20) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    senha VARCHAR(100) NOT NULL
+);
+
 
 
 ---------------------------------------------------------------------------
