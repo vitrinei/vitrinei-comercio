@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Vitrinei - Planos</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #fff; }
+        .navbar { display: flex; align-items: center; margin-bottom: 80px; }
+        .logo-navbar { height: 60px; width: auto; margin-right: 20px; }
+        .nav-tabs { display: flex; border: 1px solid #666; border-radius: 8px; overflow: hidden; }
+        .nav-tabs a { padding: 12px 25px; text-decoration: none; color: #333; border-right: 1px solid #666; font-weight: bold; font-size: 14px; }
+        .nav-tabs a:last-child { border-right: none; }
+        .active-tab { background-color: #8faadc; }
+        
+        /* Estilo dos Planos */
+        .container { display: flex; justify-content: center; gap: 30px; }
+        .plano-box { border: 1px solid #666; border-radius: 5px; width: 220px; text-align: center; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); }
+        .plano-header { padding: 15px; border-bottom: 1px solid #666; font-size: 16px; font-weight: bold; }
+        .plano-body { padding: 50px 15px; font-weight: bold; font-size: 18px; min-height: 100px;}
+        
+        .p1 .plano-header { background: linear-gradient(to bottom, #ffd966, #ffc000); }
+        .p1 .plano-body { background: #ffc000; }
+        
+        .p2 .plano-header { background: linear-gradient(to bottom, #b4c6e7, #8faadc); }
+        .p2 .plano-body { background: #8faadc; }
+        
+        .p3 .plano-header { background: linear-gradient(to bottom, #f4b084, #e07a5f); }
+        .p3 .plano-body { background: #ea9999; }
+        
+        .voltar { display: block; text-align: center; margin-top: 50px; color: #000; }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo" class="logo-navbar">
+        <div class="nav-tabs">
+            <a href="/sobre">SOBRE NÓS</a>
+            <a href="/planos" class="active-tab">PLANOS</a>
+            <a href="/afiliados">AFILIADOS</a>
+            <a href="/reviews">REVIEWS</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="plano-box p1">
+            <div class="plano-header">PLANO 1</div>
+            <div class="plano-body">INFORMAÇÕES<br>DO PLANO</div>
+        </div>
+        <div class="plano-box p2">
+            <div class="plano-header">PLANO 2</div>
+            <div class="plano-body">INFORMAÇÕES<br>DO PLANO</div>
+        </div>
+        <div class="plano-box p3">
+            <div class="plano-header">PLANO 3</div>
+            <div class="plano-body">INFORMAÇÕES<br>DO PLANO</div>
+        </div>
+    </div>
+    <a href="/" class="voltar">Voltar para a Tela Inicial</a>
+</body>
+</html>

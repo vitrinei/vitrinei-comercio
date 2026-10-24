@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Vitrinei - Afiliados</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #fff; }
+        .navbar { display: flex; align-items: center; margin-bottom: 80px; }
+        .logo-navbar { height: 60px; width: auto; margin-right: 20px; }
+        .nav-tabs { display: flex; border: 1px solid #666; border-radius: 8px; overflow: hidden; }
+        .nav-tabs a { padding: 12px 25px; text-decoration: none; color: #333; border-right: 1px solid #666; font-weight: bold; font-size: 14px; }
+        .nav-tabs a:last-child { border-right: none; }
+        .active-tab { background-color: #8faadc; }
+        
+        .container { display: flex; justify-content: flex-start; margin-left: 100px; }
+        .afiliados-box { border: 1px solid #666; border-radius: 5px; width: 80%; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); }
+        .afiliados-header { background: linear-gradient(to bottom, #f9f9f9, #d3d3d3); padding: 15px 20px; border-bottom: 1px solid #666; font-size: 16px; }
+        .afiliados-body { background: linear-gradient(to bottom, #e0e0e0, #c0c0c0); padding: 80px 20px; font-weight: bold; font-size: 18px; }
+        
+        .voltar { display: block; text-align: center; margin-top: 50px; color: #000; }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo" class="logo-navbar">
+        <div class="nav-tabs">
+            <a href="/sobre">SOBRE NÓS</a>
+            <a href="/planos">PLANOS</a>
+            <a href="/afiliados" class="active-tab">AFILIADOS</a>
+            <a href="/reviews">REVIEWS</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="afiliados-box">
+            <div class="afiliados-header">NOSSOS AFILIADOS</div>
+            <div class="afiliados-body">LISTA DE AFILIADOS</div>
+        </div>
+    </div>
+    <a href="/" class="voltar">Voltar para a Tela Inicial</a>
+</body>
+</html>

@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Vitrinei - Bem-vindo</title>
+    <!-- O seu CSS deve estar linkado aqui para o fundo e cores funcionarem -->
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-     <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei" class="logo-site">
+    <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei" class="logo-site">
     
     <h1 class="titulo_inicio">
        Bem-vindo à Vitrinei Comércio!
@@ -17,8 +18,8 @@
         Sistema de gerenciamento de produtos e vendas.
     </h2>
 
-    <button class="botao_login_tela _inicial"><a href="/login"></a>Fazer login</button>
-    <button class="botao_cadastro_tela_inicial"><a href="Fazer Cadastro"></a>Fazer Cadastro</button>
-   
+    <a href="/login"><button class="botao_login_tela_inicial">Fazer login</button></a>
+    <a href="/cadastro"><button class="botao_cadastro_tela_inicial">Fazer Cadastro</button></a>
+    <a href="/sobre"><button class="botao_sobre_tela_inicial">Sobre nós</button></a>
 </body>
-</html> 
+</html>

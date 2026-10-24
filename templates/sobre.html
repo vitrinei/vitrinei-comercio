@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vitrinei - Sobre Nós</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background-color: #fff; 
+        }
+        
+        /* Estilo da barra de navegação superior */
+        .navbar { 
+            display: flex; 
+            align-items: center; 
+            margin-bottom: 80px;
+        }
+        
+        /* Novo estilo para a logo em imagem */
+        .logo-navbar { 
+            height: 60px; /* Você pode aumentar ou diminuir este valor para ajustar o tamanho da logo */
+            width: auto;
+            margin-right: 20px; 
+        }
+
+        .nav-tabs { 
+            display: flex; 
+            border: 1px solid #666; 
+            border-radius: 8px; 
+            overflow: hidden; 
+        }
+        .nav-tabs a { 
+            padding: 12px 25px; 
+            text-decoration: none; 
+            color: #333; 
+            border-right: 1px solid #666; 
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .nav-tabs a:last-child { 
+            border-right: none; 
+        }
+        .active-tab { 
+            background-color: #8faadc; 
+        }
+        
+        /* Estilo do retângulo central */
+        .container { 
+            display: flex; 
+            justify-content: center; 
+        }
+        .info-box { 
+            border: 1px solid #666; 
+            border-radius: 5px; 
+            width: 500px; 
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3); 
+        }
+        .info-header { 
+            background: linear-gradient(to bottom, #f9f9f9, #d3d3d3); 
+            padding: 15px 20px; 
+            border-bottom: 1px solid #666; 
+            font-size: 18px;
+        }
+        .info-body { 
+            background: linear-gradient(to bottom, #e0e0e0, #a9a9a9); 
+            padding: 50px 20px; 
+            font-weight: bold; 
+            font-size: 20px; 
+        }
+        
+        /* Link para voltar */
+        .voltar {
+            display: block;
+            text-align: center;
+            margin-top: 40px;
+            color: #000;
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- Menu do topo atualizado com a imagem -->
+    <div class="navbar">
+        <!-- O caminho da imagem deve ser o mesmo que você usou na tela inicial -->
+        <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei" class="logo-navbar">
+        
+        <div class="nav-tabs">
+            <div class="nav-tabs">
+            <a href="/sobre" class="active-tab">SOBRE NÓS</a>
+            <a href="/planos">PLANOS</a>
+            <a href="/afiliados">AFILIADOS</a>
+            <a href="/reviews">REVIEWS</a>
+        </div>
+        </div>
+    </div>
+
+    <!-- Retângulo de informações -->
+    <div class="container">
+        <div class="info-box">
+            <div class="info-header">VITRINEI</div>
+            <div class="info-body">INFORMAÇÕES DO SISTEMA</div>
+        </div>
+    </div>
+
+    <a href="/" class="voltar">Voltar para a Tela Inicial</a>
+
+</body>
+</html>

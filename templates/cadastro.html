@@ -1,49 +1,32 @@
 {% extends "base.html" %}
 
-
 {% block conteudo %}
-
-
-<h2>Cadastrar Aluno</h2>
-
+<h2>Cadastrar Empresa / Usuário</h2>
 
 <form method="POST" action="/Usuario/cadastrar">
-
-
-    <label>Nome Empresa:</label><br>
-    <input type="text" name="nome empresa" required><br><br>
-
-
-    <label>Nome Proorietario:</label><br>
-    <input type="text" name="nome proprietario" required><br><br>
-
+    <label>Nome (Proprietário ou Empresa):</label><br>
+    <input type="text" name="nome" required><br><br>
 
     <label>CNPJ:</label><br>
-    <input type="number" name="CNPJ" required><br><br>
-
+    <input type="text" name="cnpj" required placeholder="Apenas números ou com pontuação"><br><br>
 
     <label>Endereço:</label><br>
-    <input type="text" name="endereco"><br><br>
+    <input type="text" name="endereco" required><br><br>
+
+    <label>Número:</label><br>
+    <input type="text" name="numero" required><br><br>
 
     <label>CEP:</label><br>
-    <input type="number" name="CEP"><br><br>
-
-    <label>Telefone:</label><br>
-    <input type="number" name="telefone"><br><br>
+    <input type="text" name="cep" required><br><br>
 
     <label>Email:</label><br>
-    <input type="email" name="email"><br><br>
+    <input type="email" name="email" required><br><br>
+
+    <label>Senha:</label><br>
+    <input type="password" name="senha" required><br><br>
 
     <button type="submit">Cadastrar</button>
-
-
+    <br><br>
+<a href="/">Voltar para a Tela Inicial</a>
 </form>
-
-
-<br>
-
-
-<a href="/inicio">Voltar para o início</a>
-
-
 {% endblock %}

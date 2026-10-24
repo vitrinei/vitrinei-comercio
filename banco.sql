@@ -130,3 +130,27 @@ CREATE TABLE IF NOT EXISTS despesas (
     data_vencimento DATE,
     status VARCHAR(20) NOT NULL
 );
+
+----------------------------------------------------------------------------------------------------
+{% extends "base.html" %}
+
+
+{% block conteudo %}
+
+    <h1>Produto</h1>
+    
+    <h2>Produtos amostrados</h2>
+
+    <table>
+        <thead>
+
+        <th>validade</th>
+        <th>tipo</th>
+        <th>informações</th>
+        <th>preço</th>
+
+        </thead>
+    </table>
+</body>
+
+{% endblock %}

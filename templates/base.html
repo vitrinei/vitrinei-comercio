@@ -3,19 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Vitrinei</title>
 </head>
 
 <body>
     <header>
-        <h1>Sistema de Gestão Empresarial <b> Vitrinei </h1> </b>
+        <h1>Sistema de Gestão Empresarial <b>Vitrinei</b></h1>
+        
+        <!-- Área de Perfil no canto da tela -->
+        <div style="float: right; border: 1px solid #ccc; padding: 10px;">
+            {% if session.get('logado') %}
+                <p>👤 {{ session.get('nome') }} <br> ✉️ {{ session.get('email') }}</p>
+                <a href="/logout">Sair do Sistema</a>
+            {% else %}
+                <p>Você não está logado.</p>
+            {% endif %}
+        </div>
+
+        <!-- Menu de navegação só aparece se estiver logado -->
+        {% if session.get('logado') %}
         <nav>
-            <a href="/cliente">Clientes</a>
+            <br><br>
+            <a href="/clientes">Clientes</a> |
             <a href="/">Produtos</a>
-
         </nav>
-
+        {% endif %}
+        <hr>
     </header>
 
+    <main>
+        <!-- Espaço para exibir a mensagem de "Cadastro feito com sucesso" -->
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <ul style="color: green; font-weight: bold;">
+                {% for message in messages %}
+                    <li>{{ message }}</li>
+                {% endfor %}
+                </ul>
+            {% endif %}
+        {% endwith %}
+
+        {% block conteudo %}
+        {% endblock %}
+    </main>
 </body>
 </html>

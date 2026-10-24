@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Vitrinei - Reviews</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #fff; }
+        .navbar { display: flex; align-items: center; margin-bottom: 50px; }
+        .logo-navbar { height: 60px; width: auto; margin-right: 20px; }
+        .nav-tabs { display: flex; border: 1px solid #666; border-radius: 8px; overflow: hidden; }
+        .nav-tabs a { padding: 12px 25px; text-decoration: none; color: #333; border-right: 1px solid #666; font-weight: bold; font-size: 14px; }
+        .nav-tabs a:last-child { border-right: none; }
+        .active-tab { background-color: #8faadc; }
+        
+        .container { margin-left: 100px; width: 80%; }
+        .review-header { border: 1px solid #666; border-radius: 5px; background: linear-gradient(to bottom, #f9f9f9, #d3d3d3); padding: 15px 20px; margin-bottom: 30px; font-size: 16px; }
+        
+        .review-item { display: flex; align-items: center; margin-bottom: 20px; }
+        .user-icon { width: 50px; height: 50px; border: 1px solid #666; margin-right: 15px; display: flex; justify-content: center; align-items: center; font-size: 24px; color: #33ccff; }
+        .review-text { border: 1px solid #666; flex-grow: 1; padding: 15px; text-align: center; font-size: 14px; }
+        
+        .voltar { display: block; text-align: center; margin-top: 50px; color: #000; }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo" class="logo-navbar">
+        <div class="nav-tabs">
+            <a href="/sobre">SOBRE NÓS</a>
+            <a href="/planos">PLANOS</a>
+            <a href="/afiliados">AFILIADOS</a>
+            <a href="/reviews" class="active-tab">REVIEWS</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="review-header">ESPAÇO DE REVIEWS E RATING</div>
+        
+        <div class="review-item">
+            <div class="user-icon">👤</div>
+            <div class="review-text">PLACE HOLDER TEXT</div>
+        </div>
+        <div class="review-item">
+            <div class="user-icon">👤</div>
+            <div class="review-text">PLACE HOLDER TEXT</div>
+        </div>
+        <div class="review-item">
+            <div class="user-icon">👤</div>
+            <div class="review-text">PLACE HOLDER TEXT</div>
+        </div>
+    </div>
+    
+    <a href="/" class="voltar">Voltar para a Tela Inicial</a>
+</body>
+</html>
