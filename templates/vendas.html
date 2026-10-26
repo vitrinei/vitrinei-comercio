@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Lista de Vendas</title>
+</head>
+<body>
+
+    <h2>Relatório de Vendas</h2>
+
+    <table border="1">
+        <thead>
+            <tr>
+                <th>ID Venda</th>
+                <th>Descrição</th>
+                <th>Valor</th>
+                <th>Data</th>
+                <th>Status</th>
+                <th>Cliente</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for venda in vendas %}
+            <tr>
+                <td>{{ venda.id_venda }}</td>
+                <td>{{ venda.descricao_venda }}</td>
+                <td>R$ {{ venda.valor }}</td>
+                <td>{{ venda.data_venda }}</td>
+                <td>{{ venda.status }}</td>
+                <!-- Nome do cliente vindo do INNER JOIN -->
+                <td>{{ venda.nome_cliente }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6">Nenhuma venda registada.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Botão em formato de link -->
+<a href="{{ url_for('registrar_vendas') }}">
+    <button>Nova Venda</button>
+</a>
+
+</body>
+</html>

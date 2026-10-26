@@ -1,0 +1,63 @@
+    <!DOCTYPE html>
+    <html lang="pt-br">
+    <head>
+        <meta charset="UTF-8">
+        <title>Registrar Venda</title>
+    </head>
+    <body>
+
+        <h2>Cadastrar Nova Venda</h2>
+
+        <form action="{{ url_for('registrar_vendas') }}" method="POST">
+            
+            <!-- Seleção do Vendedor -->
+            <label for="id_vendedor">Vendedor:</label>
+            <select name="id_vendedor" id="id_vendedor" required>
+                <option value="">Selecione o Vendedor</option>
+                {% for vendedor in vendedores %}
+                <option value="{{ vendedor.id_vendedor }}">{{ vendedor.nome_vendedor }}</option>
+            {% endfor %}
+            </select>
+            <br><br>
+
+            <!-- Seleção do Cliente -->
+            <label for="id_cliente">Cliente:</label>
+            <select name="id_cliente" id="id_cliente" required>
+                <option value="">Selecione o Cliente</option>
+                {% for cliente in clientes %}
+                    <option value="{{ cliente.id_cliente }}">{{ cliente.nome }}</option>
+                {% endfor %}
+            </select>
+            <br><br>
+
+            <!-- Descrição -->
+            <label for="descricao_venda">Descrição da Venda:</label>
+            <input type="text" name="descricao_venda" id="descricao_venda" required>
+            <br><br>
+
+            <!-- Valor -->
+            <label for="valor">Valor (R$):</label>
+            <input type="number" step="0.01" name="valor" id="valor" required>
+            <br><br>
+
+            <!-- Data -->
+            <label for="data_venda">Data:</label>
+            <input type="date" name="data_venda" id="data_venda" required>
+            <br><br>
+
+            <!-- Status -->
+            <label for="status">Status:</label>
+            <select name="status" id="status" required>
+                <option value="Concluída">Concluída</option>
+                <option value="Pendente">Pendente</option>
+                <option value="Cancelada">Cancelada</option>
+            </select>
+            <br><br>
+
+            <button type="submit">Salvar Venda</button>
+            <a href="{{ url_for('tela_vendas') }}">Cancelar</a>
+
+        </form>
+
+    </body>
+    </html>

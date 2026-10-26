@@ -1,9 +1,8 @@
-from flask import Flask, render_template, request, redirect, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash
 import mysql.connector
 from config import DB_CONFIG
 
 app = Flask(__name__)
-# A secret_key é obrigatória para usar session e flash no Flask
 app.secret_key = "chave_super_secreta_vitrinei" 
 
 def conectar():
@@ -15,10 +14,8 @@ def conectar():
 
 @app.route("/")
 def inicio():
-    # Se o usuário já estiver logado, manda ele direto pro painel interno
     if session.get('logado'):
         return redirect("/painel")
-    # Se não estiver logado, mostra a tela bonita de boas-vindas
     return render_template("inicio.html")
 
 @app.route("/sobre")
@@ -27,7 +24,6 @@ def sobre():
 
 @app.route("/painel")
 def painel():
-    # Protege a página: se não estiver logado, chuta de volta pro login
     if not session.get('logado'):
         return redirect("/login")
     return render_template("index.html")
@@ -38,7 +34,6 @@ def painel():
 
 @app.route("/clientes")
 def listar_clientes():
-    # Protege a rota para só quem está logado ver os clientes
     if not session.get('logado'):
         return redirect("/login")
 
@@ -167,7 +162,6 @@ def cadastrar_usuario():
         cursor.close()
         conexao.close()
 
-        # Envia a mensagem de sucesso para a próxima tela
         flash("Cadastro feito com sucesso! Faça login para entrar.")
         return redirect("/login")
     
@@ -180,34 +174,109 @@ def tela_login():
 
 @app.route("/login/autenticar", methods=["POST"])
 def autenticar_login():
-    email = request.form["email"]
-    senha = request.form["senha"]
-    
-    # Futuramente: Substituir por um SELECT no banco para verificar se a senha está correta.
-    # Por enquanto, vamos simular que o login deu certo para gerar o perfil na tela:
-    session['logado'] = True
-    session['email'] = email
-    session['nome'] = "Empresa Teste" # Depois puxaremos o nome real do banco
+    email = request.form.get("email")
+    senha = request.form.get("senha")
 
-    # Redireciona para o painel interno agora
-    return redirect("/painel")
+    try:
+        conexao = conectar()
+        cursor = conexao.cursor(dictionary=True)
+        
+        sql = "SELECT id_usuario, nome, email FROM usuario WHERE email = %s AND senha = %s"
+        cursor.execute(sql, (email, senha))
+        usuario = cursor.fetchone()
+
+        cursor.close()
+        conexao.close()
+
+        if usuario:
+            session['logado'] = True
+            session['nome'] = usuario['nome']
+            return redirect("/painel")
+        else:
+            flash("E-mail ou senha incorretos!")
+            return redirect("/login")
+
+    except Exception as erro:
+        return f"Erro ao autenticar: {erro}"
 
 @app.route("/logout")
 def logout():
-    session.clear() # Limpa o perfil
-    return redirect("/")
+    session.clear()
+    return redirect(url_for("tela_login"))
 
-@app.route("/planos")
-def planos():
-    return render_template("planos.html")
+# ==========================================
+# ROTAS DE VENDAS
+# ==========================================
 
-@app.route("/afiliados")
-def afiliados():
-    return render_template("afiliados.html")
+@app.route("/vendas")
+def tela_vendas():
+    if not session.get('logado'):
+        flash("Faça login para acessar esta página.")
+        return redirect(url_for("tela_login"))
 
-@app.route("/reviews")
-def reviews():
-    return render_template("reviews.html")
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    
+    query = """
+        SELECT 
+            v.id_venda,
+            v.descricao_venda,
+            v.valor,
+            v.data_venda,
+            v.status,
+            c.nome AS nome_cliente
+        FROM vendas v
+        INNER JOIN cliente c ON v.id_cliente = c.id_cliente
+    """
+    cursor.execute(query)
+    vendas = cursor.fetchall()
+    
+    cursor.close()
+    conexao.close()
+    
+    return render_template("vendas.html", vendas=vendas)
+
+@app.route("/registrar-vendas", methods=["GET", "POST"])
+def registrar_vendas():
+    if not session.get('logado'):
+        flash("Faça login para acessar esta página.")
+        return redirect(url_for("tela_login"))
+
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+
+    if request.method == "POST":
+        id_vendedor = request.form["id_vendedor"]
+        id_cliente = request.form["id_cliente"]
+        descricao_venda = request.form["descricao_venda"]
+        valor = request.form["valor"]
+        data_venda = request.form["data_venda"]
+        status = request.form["status"]
+
+        query = """
+            INSERT INTO vendas (id_vendedor, id_cliente, descricao_venda, valor, data_venda, status)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """
+        cursor.execute(query, (id_vendedor, id_cliente, descricao_venda, valor, data_venda, status))
+        conexao.commit()
+        
+        cursor.close()
+        conexao.close()
+
+        return redirect(url_for("tela_vendas"))
+
+    # Requisição GET (AQUI ONDE MUDA)
+    cursor.execute("SELECT id_vendedor, nome_vendedor AS nome FROM vendedor")
+    vendedores = cursor.fetchall()
+
+    cursor.execute("SELECT id_cliente, nome FROM cliente")
+    clientes = cursor.fetchall()
+
+    cursor.close()
+    conexao.close()
+
+    return render_template("registrar_vendas.html", vendedores=vendedores, clientes=clientes)
+
 
 if __name__ == "__main__":
     app.run(debug=True)
