@@ -1,25 +1,8 @@
 <!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vitrinei - Bem-vindo</title>
-    <!-- O seu CSS deve estar linkado aqui para o fundo e cores funcionarem -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <img src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei" class="logo-site">
-    
-    <h1 class="titulo_inicio">
-       Bem-vindo à Vitrinei Comércio!
-    </h1>
-
-    <h2 class="subtitulo_inicio">
-        Sistema de gerenciamento de produtos e vendas.
-    </h2>
-
-    <a href="/login"><button class="botao_login_tela_inicial">Fazer login</button></a>
-    <a href="/cadastro"><button class="botao_cadastro_tela_inicial">Fazer Cadastro</button></a>
-    <a href="/sobre"><button class="botao_sobre_tela_inicial">Sobre nós</button></a>
-</body>
-</html>
+<html lang="pt-br"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Vitrinei | Gestão do seu comércio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 Arial,sans-serif;color:#263433;background:#f4f6f4}.nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 max(6vw,24px);background:white;border-bottom:1px solid #e8edf5}.brand{display:flex;align-items:center;font-size:23px;font-weight:800;text-decoration:none;color:#126f68}.brand-logo{width:40px;height:40px;object-fit:contain;border-radius:50%;margin-right:9px}.nav-actions{display:flex;align-items:center;gap:12px}.nav-actions a{padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold;color:#126f68}.nav-actions .primary{background:#16877d;color:white}.hero{padding:80px max(8vw,24px) 75px;background:radial-gradient(ellipse at 85% 20%,#e5f1ee,transparent 40%),linear-gradient(135deg,#fff,#f7f9f7);display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:40px}.tag{display:inline-block;padding:7px 12px;background:#e4f2ef;color:#126f68;border-radius:99px;font-weight:bold;font-size:13px}.hero h1{font-size:clamp(38px,5vw,62px);line-height:1.06;letter-spacing:-1.8px;margin:20px 0}.hero p{font-size:18px;color:#667085;max-width:620px}.actions{display:flex;gap:12px;margin-top:28px}.button{padding:13px 18px;border-radius:9px;background:#16877d;color:white;text-decoration:none;font-weight:bold}.button.secondary{background:white;color:#126f68;border:1px solid #d5dfda}.visual{background:#fff;border:1px solid #e3e9e6;border-radius:18px;padding:25px;box-shadow:0 20px 60px #275b551a;transform:rotate(1deg)}.visual h3{margin:0 0 18px}.metric{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #edf0f5}.metric:last-child{border:0}.metric strong{color:#126f68}.section{padding:65px max(8vw,24px)}.section h2{font-size:30px;margin:0 0 10px}.section-intro{color:#667085;margin:0 0 27px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.feature{background:#fff;padding:23px;border:1px solid #e3e9e6;border-radius:13px}.icon{font-size:24px}.feature h3{margin:12px 0 6px}.feature p{color:#667085;margin:0}.about-link{color:#126f68;font-weight:bold;text-decoration:none}.footer{padding:25px max(8vw,24px);border-top:1px solid #e3e9e6;color:#667085}@media(max-width:800px){.hero{grid-template-columns:1fr;padding-top:50px}.features{grid-template-columns:1fr}.nav{height:auto;padding-top:16px;padding-bottom:16px}.nav-actions{gap:2px}.nav-actions a{padding:8px}.visual{transform:none}}@media(max-width:480px){.brand{font-size:19px}.nav-actions a{font-size:13px}.hero h1{font-size:38px}.actions{flex-wrap:wrap}}
+</style></head><body>
+<header class="nav"><a class="brand" href="{{ url_for('inicio') }}"><img class="brand-logo" src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei"> Vitrinei</a><nav class="nav-actions"><a href="{{ url_for('sobre') }}">Sobre nós</a><a href="{{ url_for('tela_login') }}">Login</a><a class="primary" href="{{ url_for('tela_cadastro') }}">Cadastrar</a></nav></header>
+<main><section class="hero"><div><span class="tag">Gestão para o seu comércio</span><h1>Mais controle para fazer seu negócio crescer.</h1><p>Organize vendas, clientes, produtos e despesas em um só lugar. A Vitrinei reúne as informações do dia a dia para você acompanhar a operação com mais clareza.</p><div class="actions"><a class="button" href="{{ url_for('tela_cadastro') }}">Começar agora</a><a class="button secondary" href="{{ url_for('sobre') }}">Conheça o projeto</a></div></div><div class="visual"><h3>Visão geral do negócio</h3><div class="metric"><span>Vendas</span><strong>Acompanhe resultados</strong></div><div class="metric"><span>Clientes</span><strong>Organize contatos</strong></div><div class="metric"><span>Produtos</span><strong>Consulte seu catálogo</strong></div><div class="metric"><span>Despesas</span><strong>Controle vencimentos</strong></div></div></section>
+<section class="section"><h2>O essencial da gestão, em um só lugar</h2><p class="section-intro">Uma ferramenta para facilitar o acompanhamento das tarefas importantes do comércio.</p><div class="features"><article class="feature"><span class="icon">▤</span><h3>Vendas</h3><p>Registre operações e acompanhe valores, datas e status.</p></article><article class="feature"><span class="icon">◉</span><h3>Clientes</h3><p>Mantenha os dados dos clientes organizados e acessíveis.</p></article><article class="feature"><span class="icon">▦</span><h3>Produtos e gastos</h3><p>Consulte produtos cadastrados e acompanhe despesas e vencimentos.</p></article></div><p style="margin-top:26px"><a class="about-link" href="{{ url_for('sobre') }}">Saiba mais sobre a Vitrinei →</a></p></section></main><footer class="footer">Vitrinei Comércio · Gestão mais simples para o dia a dia.</footer></body></html>

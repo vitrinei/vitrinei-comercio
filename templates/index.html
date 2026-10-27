@@ -1,15 +1,25 @@
 {% extends "base.html" %}
-
+{% block titulo %}Painel | Vitrinei{% endblock %}
 {% block conteudo %}
-<h2>Painel Inicial</h2>
-
-<p>Projeto iniciado com Python, Flask e MySQL. Bem-vindo ao sistema de gestão!</p>
-
-<ul>
-    <li><a href="/clientes">Ver clientes cadastrados</a></li>
-    <li><a href="/clientes/novo">Cadastrar novo cliente</a></li>
-    <!-- Rotas de Vendas -->
-    <li><a href="{{ url_for('tela_vendas') }}">Ver vendas registradas</a></li>
-    <li><a href="{{ url_for('registrar_vendas') }}">Registrar nova venda</a></li>
-</ul>
+<h1>Visão geral</h1><p class="subtitle">Acompanhe a operação e o resultado financeiro.</p>
+<div class="cards">
+<div class="card"><div class="label">Vendas registradas</div><div class="value">{{ estatisticas.vendas }}</div><div class="hint"><a href="{{ url_for('tela_vendas') }}">Ver vendas →</a></div></div>
+<div class="card"><div class="label">Clientes cadastrados</div><div class="value">{{ estatisticas.clientes }}</div><div class="hint"><a href="{{ url_for('listar_clientes') }}">Ver clientes →</a></div></div>
+<div class="card"><div class="label">Produtos no catálogo</div><div class="value">{{ estatisticas.produtos }}</div><div class="hint"><a href="{{ url_for('listar_produtos') }}">Ver produtos →</a></div></div>
+<div class="card"><div class="label">Gastos registrados</div><div class="value">{{ estatisticas.gastos }}</div><div class="hint"><a href="{{ url_for('ver_contas') }}">Ver contas →</a></div></div>
+</div>
+<h2>Resumo financeiro</h2><div class="cards">
+<div class="card"><div class="label">Faturamento total</div><div class="value">R$ {{ '%.2f'|format(estatisticas.faturamento_total|float)|replace('.', ',') }}</div><div class="hint">Vendas não canceladas</div></div>
+<div class="card"><div class="label">Valor de todas as contas</div><div class="value">R$ {{ '%.2f'|format(estatisticas.total_contas|float)|replace('.', ',') }}</div><div class="hint"><a href="{{ url_for('ver_contas') }}">Ver contas →</a></div></div>
+<div class="card"><div class="label">Salários mensais</div><div class="value">R$ {{ '%.2f'|format(estatisticas.salarios_mensais|float)|replace('.', ',') }}</div><div class="hint"><a href="{{ url_for('listar_funcionarios') }}">Ver funcionários →</a></div></div>
+<div class="card"><div class="label">Lucro estimado neste mês</div><div class="value">R$ {{ '%.2f'|format(estatisticas.lucro_estimado_mes|float)|replace('.', ',') }}</div><div class="hint">Lucro registrado nas vendas − contas do mês − salários. Vendas antigas sem custo salvo não entram.</div></div>
+</div>
+<div class="panel"><h2>Previsão operacional · próximos 30 dias</h2><div class="value">R$ {{ '%.2f'|format(estatisticas.previsao_caixa_30_dias|float)|replace('.', ',') }}</div><p class="subtitle">Média de vendas concluídas dos últimos 3 meses menos contas previstas e salários. É uma estimativa de entradas e saídas, sem considerar saldo inicial da conta.</p><div class="cards"><div class="card"><div class="label">Média mensal de vendas</div><div class="value">R$ {{ '%.2f'|format(estatisticas.media_receita_mensal|float)|replace('.', ',') }}</div></div><div class="card"><div class="label">Contas previstas</div><div class="value">R$ {{ '%.2f'|format(estatisticas.contas_proximos_30_dias|float)|replace('.', ',') }}</div></div></div></div>
+<div class="panel"><h2>Sugestões para hoje</h2><ul>
+{% if estatisticas.estoque_produtos_baixo %}{% for item in estatisticas.estoque_produtos_baixo %}<li>Repor <strong>{{ item.informacoes }}</strong>: restam {{ item.estoque }} unidades.</li>{% endfor %}{% endif %}
+{% if estatisticas.estoque_materiais_baixo %}{% for item in estatisticas.estoque_materiais_baixo %}<li>Repor material <strong>{{ item.nome }}</strong>: restam {{ item.estoque }} {{ item.unidade }}.</li>{% endfor %}{% endif %}
+{% if estatisticas.produto_melhor_margem %}<li>Maior lucro estimado por unidade no catálogo: <strong>{{ estatisticas.produto_melhor_margem.nome }}</strong> (R$ {{ '%.2f'|format(estatisticas.produto_melhor_margem.lucro|float)|replace('.', ',') }} antes das despesas fixas).</li>{% endif %}
+{% if not estatisticas.estoque_produtos_baixo and not estatisticas.estoque_materiais_baixo and not estatisticas.produto_melhor_margem %}<li>Cadastre custos, taxas e estoque para receber sugestões personalizadas.</li>{% endif %}
+</ul></div>
+<div class="panel"><h2>Acesso rápido</h2> <a class="button secondary" href="{{ url_for('relatorios') }}">Ver gráficos</a><p><a class="button" href="{{ url_for('registrar_vendas') }}">Registrar venda</a> <a class="button secondary" href="{{ url_for('novo_gasto') }}">Cadastrar conta</a> <a class="button secondary" href="{{ url_for('novo_produto') }}">Adicionar produto</a> <a class="button secondary" href="{{ url_for('novo_funcionario') }}">Cadastrar funcionário</a></p></div>
 {% endblock %}

@@ -1,31 +1,7 @@
 <!DOCTYPE html>
-<html lang="pt">
-<head>
-    <meta charset="UTF-8">
-    <title>Login</title>
-</head>
-<body>
-
-    <h2>Aceder ao Sistema</h2>
-
-    <!-- Exibe mensagens de aviso enviadas pelo flash() -->
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-        {% for message in messages %}
-          <p style="color: red;">{{ message }}</p>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-
-    <form action="{{ url_for('autenticar_login') }}" method="POST">
-        <label for="email">E-mail:</label><br>
-        <input type="email" id="email" name="email" required><br><br>
-
-        <label for="senha">Senha:</label><br>
-        <input type="password" id="senha" name="senha" required><br><br>
-
-        <button type="submit">Entrar</button>
-    </form>
-
-</body>
-</html>
+<html lang="pt-br"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Entrar | Vitrinei</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f3f6fc;font:15px/1.5 Arial,sans-serif;color:#263433;display:grid;place-items:center;padding:24px}.login{display:grid;grid-template-columns:1fr 1fr;width:min(100%,900px);min-height:540px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 25px 70px #2634331c}.welcome{padding:50px;background:linear-gradient(145deg,#275b55,#16877d);color:#fff;display:flex;flex-direction:column;justify-content:space-between}.brand{display:flex;align-items:center;font-size:24px;font-weight:800;color:inherit;text-decoration:none}.brand-logo{width:42px;height:42px;object-fit:contain;border-radius:50%;margin-right:9px}.welcome h1{font-size:36px;line-height:1.15;margin:0 0 12px}.welcome p{color:#e5f1ee;max-width:340px}.form-area{padding:55px 48px;display:flex;flex-direction:column;justify-content:center}.form-area h2{font-size:28px;margin:0}.muted{color:#667085;margin:7px 0 24px}.field{display:flex;flex-direction:column;gap:7px;margin:13px 0}.field label{font-size:13px;font-weight:bold}.field input{padding:13px;border:1px solid #d5dfda;border-radius:9px;font:inherit;outline:none}.field input:focus{border-color:#16877d;box-shadow:0 0 0 3px #16877d22}.submit,.register{display:block;text-align:center;padding:12px;border-radius:9px;text-decoration:none;font-weight:bold}.submit{width:100%;border:0;background:#16877d;color:white;margin-top:10px;font-size:15px;cursor:pointer}.submit:hover{background:#126f68}.register{border:1px solid #d5dfda;color:#126f68;margin-top:10px}.register:hover{background:#f2f5f3}.back{color:#667085;text-decoration:none;text-align:center;margin-top:22px;font-size:13px}.error{padding:10px 12px;background:#fff1f0;color:#b42318;border-radius:8px;font-size:14px}@media(max-width:700px){.login{grid-template-columns:1fr}.welcome{min-height:200px;padding:26px}.welcome h1{font-size:28px}.welcome p{margin-bottom:0}.form-area{padding:34px 26px}}
+</style></head><body><main class="login"><section class="welcome"><a class="brand" href="{{ url_for('inicio') }}"><img class="brand-logo" src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei"> Vitrinei</a><div><h1>Seu comércio, mais organizado.</h1><p>Acesse seu espaço para acompanhar vendas, clientes, produtos e despesas.</p></div><span>Gestão simples para o dia a dia.</span></section><section class="form-area"><h2>Bem-vindo de volta</h2><p class="muted">Entre com os dados da sua conta.</p>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for message in messages %}<p class="error">{{ message }}</p>{% endfor %}{% endif %}{% endwith %}
+<form action="{{ url_for('autenticar_login') }}" method="POST"><div class="field"><label for="email">E-mail</label><input type="email" id="email" name="email" required autocomplete="email"></div><div class="field"><label for="senha">Senha</label><input type="password" id="senha" name="senha" required autocomplete="current-password"></div><button class="submit" type="submit">Entrar</button></form><a class="register" href="{{ url_for('tela_cadastro') }}">Criar uma conta</a><a class="back" href="{{ url_for('inicio') }}">Voltar para a página inicial</a></section></main></body></html>

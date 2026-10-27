@@ -1,32 +1,49 @@
-{% extends "base.html" %}
-
-{% block conteudo %}
-<h2>Cadastrar Empresa / Usuário</h2>
-
-<form method="POST" action="/Usuario/cadastrar">
-    <label>Nome (Proprietário ou Empresa):</label><br>
-    <input type="text" name="nome" required><br><br>
-
-    <label>CNPJ:</label><br>
-    <input type="text" name="cnpj" required placeholder="Apenas números ou com pontuação"><br><br>
-
-    <label>Endereço:</label><br>
-    <input type="text" name="endereco" required><br><br>
-
-    <label>Número:</label><br>
-    <input type="text" name="numero" required><br><br>
-
-    <label>CEP:</label><br>
-    <input type="text" name="cep" required><br><br>
-
-    <label>Email:</label><br>
-    <input type="email" name="email" required><br><br>
-
-    <label>Senha:</label><br>
-    <input type="password" name="senha" required><br><br>
-
-    <button type="submit">Cadastrar</button>
-    <br><br>
-<a href="/">Voltar para a Tela Inicial</a>
-</form>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Criar conta | Vitrinei</title>
+    <style>
+        *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(135deg,#eef2ef,#f8faf8);font:15px/1.5 Arial,sans-serif;color:#263433;display:grid;place-items:center;padding:28px}
+        .card{width:min(100%,650px);background:#fff;border:1px solid #e3e9e6;border-radius:20px;padding:36px;box-shadow:0 18px 55px #26343314}.brand{display:inline-flex;align-items:center;font-size:24px;font-weight:800;color:#126f68;text-decoration:none}.brand-logo{width:42px;height:42px;object-fit:contain;border-radius:50%;margin-right:9px}.eyebrow{margin:26px 0 5px;color:#16877d;text-transform:uppercase;letter-spacing:1.5px;font-size:12px;font-weight:bold}h1{margin:0;font-size:30px}.intro{color:#667085;margin:8px 0 24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:6px}.wide{grid-column:1/-1}label{font-size:13px;font-weight:bold}input{border:1px solid #d5dfda;border-radius:9px;padding:12px;font:inherit;outline:none}input:focus{border-color:#16877d;box-shadow:0 0 0 3px #16877d22}.submit{width:100%;margin-top:22px;padding:13px;border:0;border-radius:9px;background:#16877d;color:white;font-size:15px;font-weight:bold;cursor:pointer}.submit:hover{background:#126f68}.foot{text-align:center;color:#667085;margin:20px 0 0}.foot a{color:#126f68;font-weight:bold;text-decoration:none}.message{padding:10px;background:#fff0f0;color:#b42318;border-radius:8px;margin:8px 0}@media(max-width:560px){.card{padding:25px 20px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}h1{font-size:25px}}
+    </style>
+</head>
+<body><main class="card"><a class="brand" href="{{ url_for('inicio') }}"><img class="brand-logo" src="{{ url_for('static', filename='img/logo_vitrinei.png') }}" alt="Logo da Vitrinei"> Vitrinei</a><p class="eyebrow">Comece por aqui</p><h1>Crie sua conta</h1><p class="intro">Cadastre sua empresa para organizar vendas, produtos, clientes e gastos em um só lugar.</p>
+{% with messages = get_flashed_messages() %}{% if messages %}{% for message in messages %}<p class="message">{{ message }}</p>{% endfor %}{% endif %}{% endwith %}
+<form method="POST" action="{{ url_for('cadastrar_usuario') }}"><div class="grid">
+<div class="field wide"><label for="nome">Nome do proprietário ou empresa</label><input id="nome" type="text" name="nome" required autocomplete="organization"></div>
+<div class="field"><label for="cnpj">CNPJ</label><input id="cnpj" type="text" name="cnpj" data-mask="cnpj" inputmode="numeric" maxlength="18" required placeholder="00.000.000/0000-00"></div>
+<div class="field"><label for="email">E-mail</label><input id="email" type="email" name="email" required autocomplete="email"></div>
+<div class="field wide"><label for="endereco">Endereço</label><input id="endereco" type="text" name="endereco" required autocomplete="street-address"></div>
+<div class="field"><label for="numero">Telefone com DDD</label><input id="numero" type="tel" name="numero" required maxlength="20" placeholder="+55 (44) 99999-8888" autocomplete="tel"></div>
+<div class="field"><label for="cep">CEP</label><input id="cep" type="text" name="cep" required maxlength="9" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code"></div>
+<div class="field wide"><label for="senha">Senha</label><input id="senha" type="password" name="senha" required minlength="6" autocomplete="new-password"></div>
+</div><button class="submit" type="submit">Criar conta</button></form><script>
+const campoCnpj = document.getElementById('cnpj');
+campoCnpj.addEventListener('input', () => {
+    const d = campoCnpj.value.replace(/\D/g, '').slice(0, 14);
+    campoCnpj.value = d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+});
+const campoCep = document.getElementById('cep');
+campoCep.addEventListener('input', () => {
+    const digitos = campoCep.value.replace(/\D/g, '').slice(0, 8);
+    campoCep.value = digitos.length > 5 ? digitos.slice(0, 5) + '-' + digitos.slice(5) : digitos;
+});
+const telefoneEmpresa = document.getElementById('numero');
+telefoneEmpresa.addEventListener('input', () => {
+    let digitos = telefoneEmpresa.value.replace(/\D/g, '');
+    if (digitos.startsWith('55')) digitos = digitos.slice(2);
+    digitos = digitos.slice(0, 11);
+    if (!digitos) { telefoneEmpresa.value = ''; return; }
+    const ddd = digitos.slice(0, 2);
+    const numero = digitos.slice(2);
+    let formatado = '+55';
+    if (ddd) formatado += ' (' + ddd + (ddd.length === 2 ? ')' : '');
+    if (numero) {
+        if (numero.length <= 4) formatado += ' ' + numero;
+        else if (numero.length <= 8) formatado += ' ' + numero.slice(0, 4) + '-' + numero.slice(4);
+        else formatado += ' ' + numero.slice(0, 5) + '-' + numero.slice(5);
+    }
+    telefoneEmpresa.value = formatado;
+});
+</script><p class="foot">Já tem uma conta? <a href="{{ url_for('tela_login') }}">Fazer login</a></p></main></body></html>

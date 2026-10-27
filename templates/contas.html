@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Contas e gastos | Vitrinei{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h1>Contas e gastos</h1><p class="subtitle">Veja valores pagos, pendentes e recorrentes.</p></div><a class="button" href="{{ url_for('novo_gasto') }}">+ Registrar conta</a></div>
+<div class="cards">
+<div class="card"><div class="label">Total das contas</div><div class="value">R$ {{ '%.2f'|format(total_gastos|float)|replace('.', ',') }}</div></div>
+<div class="card"><div class="label">Em aberto</div><div class="value">R$ {{ '%.2f'|format(total_aberto|float)|replace('.', ',') }}</div></div>
+<div class="card"><div class="label">Pago</div><div class="value">R$ {{ '%.2f'|format(total_pago|float)|replace('.', ',') }}</div></div>
+<div class="card"><div class="label">Contas mensais</div><div class="value">R$ {{ '%.2f'|format(total_mensal|float)|replace('.', ',') }}</div></div>
+<div class="card"><div class="label">Atrasadas</div><div class="value">{{ quantidade_atrasadas }}</div></div>
+</div>
+<div class="panel table-wrap"><table><thead><tr><th>Descrição</th><th>Vencimento</th><th>Valor</th><th>Recorrência</th><th>Status</th><th>Ações</th></tr></thead><tbody>
+{% for conta in contas %}<tr><td>{{ conta.descricao }}</td><td>{{ conta.data_vencimento.strftime('%d/%m/%Y') if conta.data_vencimento else '—' }}</td><td>R$ {{ '%.2f'|format(conta.valor|float)|replace('.', ',') }}</td><td>{{ 'Mensal' if conta.mensal else 'Única' }}</td><td>{{ conta.status }}</td><td><a class="button secondary" href="{{ url_for('editar_gasto', id_despesas=conta.id_despesas) }}">Editar</a> <form style="display:inline" method="post" action="{{ url_for('excluir_gasto', id_despesas=conta.id_despesas) }}" onsubmit="return confirm('Excluir esta conta?')"><button class="button secondary" type="submit">Excluir</button></form></td></tr>{% else %}<tr><td class="empty" colspan="6">Nenhuma conta cadastrada.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

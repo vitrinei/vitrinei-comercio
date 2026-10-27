@@ -1,12 +1,12 @@
-CREATE USER 'vitrinei'@'localhost' IDENTIFIED BY 'projeto1';
+CREATE USER IF NOT EXISTS 'vitrinei'@'localhost' IDENTIFIED BY 'projeto1';
 
 
-CREATE DATABASE vitrinei;
+CREATE DATABASE IF NOT EXISTS vitrinei;
 
 USE vitrinei;
 
 GRANT ALL PRIVILEGES
-ON vitrinei
+ON vitrinei.*
 TO 'vitrinei'@'localhost';
 
 FLUSH PRIVILEGES;
@@ -15,7 +15,7 @@ SHOW DATABASES;
 
 SELECT user FROM mysql.user;
 
-CREATE TABLE cliente(
+CREATE TABLE IF NOT EXISTS cliente(
 id_cliente int auto_increment primary key,
 CPF varchar (14) not null,
 nome varchar(100) not null,
@@ -25,12 +25,17 @@ data_nascimento date);
 
 select * from cliente;
 
-CREATE TABLE produtos (
+CREATE TABLE IF NOT EXISTS produtos (
 id_produto int auto_increment primary key,
 validade date not null,
 tipo varchar (20) not null,
 informacoes varchar(100) not null,
-preco varchar (100) not null
+preco DECIMAL(10,2) not null,
+quantidade DECIMAL(10,3),
+unidade_medida VARCHAR(20),
+custo_material DECIMAL(10,2) DEFAULT 0,
+mao_de_obra DECIMAL(10,2) DEFAULT 0,
+percentual_lucro DECIMAL(6,2) DEFAULT 0
 );
 
 INSERT INTO produtos (validade, tipo, informacoes, preco) VALUES
@@ -40,26 +45,42 @@ INSERT INTO produtos (validade, tipo, informacoes, preco) VALUES
 
 select * from produtos;
 
-CREATE TABLE funcionario(
+CREATE TABLE IF NOT EXISTS funcionario(
 id_funcionario int auto_increment primary key,
 nome varchar (100) not null,
+cargo varchar (50) NOT NULL DEFAULT 'Vendedor',
+salario DECIMAL(10,2) NOT NULL DEFAULT 0,
 telefone varchar(20) not null,
 email varchar(100) not null,
 CPF varchar (30) not null);
 
+CREATE TABLE IF NOT EXISTS vendas (
+    id_venda INT AUTO_INCREMENT PRIMARY KEY,
+    id_vendedor INT NOT NULL,
+    id_cliente INT NOT NULL,
+    descricao_venda VARCHAR(255) NOT NULL,
+    quantidade INT NOT NULL DEFAULT 1,
+    valor DECIMAL(10,2) NOT NULL,
+    data_venda DATE NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    FOREIGN KEY (id_vendedor) REFERENCES funcionario(id_funcionario) ON DELETE CASCADE,
+    FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente) ON DELETE CASCADE
+);
+
 
 select * from funcionario;
 
-CREATE TABLE despesas(
+CREATE TABLE IF NOT EXISTS despesas(
 id_despesas int auto_increment primary key,
 descricao varchar (100) not null,
-valor varchar (100) not null,
+valor DECIMAL(10,2) not null,
 data_emissao date,
 data_vencimento date,
-status varchar (20) not null
+status varchar (20) not null,
+mensal TINYINT(1) NOT NULL DEFAULT 0
 );
 
-CREATE TABLE usuario (
+CREATE TABLE IF NOT EXISTS usuario (
     id_usuario INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
     cnpj VARCHAR(18) NOT NULL,
@@ -73,7 +94,7 @@ CREATE TABLE usuario (
 
 
 ---------------------------------------------------------------------------
-Rafael-67
+-- Rafael-67
 CREATE USER IF NOT EXISTS 'vitrinei'@'localhost' IDENTIFIED BY 'projeto1';
 
 CREATE DATABASE IF NOT EXISTS vitrinei;
@@ -111,6 +132,8 @@ INSERT INTO produtos (validade, tipo, informacoes, preco) VALUES
 CREATE TABLE IF NOT EXISTS funcionario (
     id_funcionario INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
+    cargo VARCHAR(50) NOT NULL DEFAULT 'Vendedor',
+    salario DECIMAL(10,2) NOT NULL DEFAULT 0,
     telefone VARCHAR(20) NOT NULL,
     email VARCHAR(100) NOT NULL,
     CPF VARCHAR(30) NOT NULL
@@ -128,10 +151,12 @@ CREATE TABLE IF NOT EXISTS despesas (
     valor DECIMAL(10,2) NOT NULL,
     data_emissao DATE,
     data_vencimento DATE,
-    status VARCHAR(20) NOT NULL
+    status VARCHAR(20) NOT NULL,
+    mensal TINYINT(1) NOT NULL DEFAULT 0
 );
 
 ----------------------------------------------------------------------------------------------------
+/*
 {% extends "base.html" %}
 
 
@@ -154,3 +179,77 @@ CREATE TABLE IF NOT EXISTS despesas (
 </body>
 
 {% endblock %}
+*/
+
+-- Materiais usados na produção e na prestação de serviços.
+CREATE TABLE IF NOT EXISTS materiais (
+    id_material INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    quantidade_estoque DECIMAL(10,3) NOT NULL DEFAULT 0,
+    unidade VARCHAR(20) NOT NULL,
+    custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0
+);
+
+-- Guarda os materiais e quantidades usados na composição de cada serviço.
+CREATE TABLE IF NOT EXISTS produto_materiais (
+    id_produto_material INT AUTO_INCREMENT PRIMARY KEY,
+    id_produto INT NOT NULL,
+    id_material INT NOT NULL,
+    quantidade DECIMAL(10,3) NOT NULL,
+    custo_unitario DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (id_produto) REFERENCES produtos(id_produto) ON DELETE CASCADE,
+    FOREIGN KEY (id_material) REFERENCES materiais(id_material)
+);
+
+-- Atualiza instalações existentes sem substituir nem apagar dados.
+ALTER TABLE produtos MODIFY validade DATE NULL;
+ALTER TABLE produtos MODIFY preco DECIMAL(10,2) NOT NULL;
+
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'quantidade');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN quantidade DECIMAL(10,3) NULL', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'unidade_medida');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN unidade_medida VARCHAR(20) NULL', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'custo_material');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN custo_material DECIMAL(10,2) DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'mao_de_obra');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN mao_de_obra DECIMAL(10,2) DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'percentual_lucro');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN percentual_lucro DECIMAL(6,2) DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'funcionario' AND COLUMN_NAME = 'cargo');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE funcionario ADD COLUMN cargo VARCHAR(50) NOT NULL DEFAULT ''Vendedor''', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'funcionario' AND COLUMN_NAME = 'salario');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE funcionario ADD COLUMN salario DECIMAL(10,2) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'despesas' AND COLUMN_NAME = 'mensal');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE despesas ADD COLUMN mensal TINYINT(1) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vendas' AND COLUMN_NAME = 'quantidade');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE vendas ADD COLUMN quantidade INT NOT NULL DEFAULT 1', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+
+-- Campos para preço sugerido, taxas, estoque físico e custo/lucro registrados nas vendas.
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'custo_unitario');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'taxa_percentual');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN taxa_percentual DECIMAL(6,2) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'produtos' AND COLUMN_NAME = 'estoque');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE produtos ADD COLUMN estoque DECIMAL(10,3) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vendas' AND COLUMN_NAME = 'custo_total');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE vendas ADD COLUMN custo_total DECIMAL(10,2) NULL DEFAULT NULL', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vendas' AND COLUMN_NAME = 'taxas_total');
+SET @ddl = IF(@coluna = 0, 'ALTER TABLE vendas ADD COLUMN taxas_total DECIMAL(10,2) NULL DEFAULT NULL', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

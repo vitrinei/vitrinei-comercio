@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titulo %}Relatórios | Vitrinei{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h1>Relatórios</h1><p class="subtitle">Compare faturamento, contas e unidades vendidas.</p></div><a class="button secondary" href="{{ url_for('painel') }}">Voltar ao painel</a></div>
+<div class="panel" style="margin-bottom:18px"><strong>Período:</strong> <button type="button" class="button" id="btn-mensal">Mensal · últimos 12 meses</button> <button type="button" class="button secondary" id="btn-anual">Anual · últimos 5 anos</button><p class="subtitle" style="margin:10px 0 0">Contas mensais recorrentes são consideradas em cada mês desde a data de início informada.</p></div>
+<style>.relatorios-graficos { grid-template-columns:minmax(0,1fr) !important; } .relatorios-graficos canvas { display:block; width:100%; height:340px; }</style>
+<div class="cards relatorios-graficos" style="grid-template-columns:minmax(0,1fr)">
+<section class="panel"><h2>Faturamento</h2><canvas id="grafico-faturamento" aria-label="Gráfico de faturamento"></canvas></section>
+<section class="panel"><h2>Lucro das vendas após custos e taxas</h2><canvas id="grafico-lucro" aria-label="Gráfico do lucro estimado das vendas"></canvas><p class="subtitle">Considera apenas vendas com custos e taxas registrados.</p></section>
+<section class="panel"><h2>Contas e gastos</h2><canvas id="grafico-contas" aria-label="Gráfico de contas e gastos"></canvas></section>
+<section class="panel"><h2>Unidades vendidas</h2><canvas id="grafico-unidades" aria-label="Gráfico de unidades vendidas"></canvas></section>
+<section class="panel"><h2>Número de vendas</h2><canvas id="grafico-vendas" aria-label="Gráfico do número de vendas"></canvas></section>
+</div>
+<script>
+const series = {{ dados|tojson }};
+let periodoAtivo = 'mensal';
+function valorEixo(valor, dinheiro) {
+    if (!dinheiro) return Math.round(valor).toLocaleString('pt-BR');
+    if (valor >= 1000000) return 'R$' + (valor / 1000000).toLocaleString('pt-BR',{maximumFractionDigits:1}) + ' mi';
+    if (valor >= 1000) return 'R$' + (valor / 1000).toLocaleString('pt-BR',{maximumFractionDigits:1}) + ' mil';
+    return 'R$' + Math.round(valor).toLocaleString('pt-BR');
+}
+function desenhar(id, valores, dinheiro, cor) {
+    const canvas = document.getElementById(id);
+    const largura = canvas.clientWidth || 900, altura = 340, escala = window.devicePixelRatio || 1;
+    canvas.width = largura * escala; canvas.height = altura * escala;
+    const ctx = canvas.getContext('2d'); ctx.scale(escala, escala); ctx.clearRect(0,0,largura,altura);
+    const esquerda = dinheiro ? 66 : 42, direita = 12, topo = 16, baixo = 42;
+    const areaW = largura - esquerda - direita, areaH = altura - topo - baixo;
+    const maximo = Math.max(...valores, 0);
+    const teto = maximo === 0 ? 1 : maximo * 1.15;
+    const escuro = document.body.classList.contains('dark-mode');
+    const divisões = dinheiro ? 4 : Math.min(4, Math.max(1, Math.ceil(maximo)));
+    ctx.font = '11px Arial'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let i=0;i<=divisões;i++) {
+        const proporcao = i/divisões, y = topo + areaH - areaH*proporcao;
+        const valorEixoAtual = dinheiro ? teto*proporcao : Math.ceil(maximo)*proporcao;
+        ctx.strokeStyle = escuro ? '#34445d' : '#e8edf5'; ctx.beginPath(); ctx.moveTo(esquerda,y); ctx.lineTo(largura-direita,y); ctx.stroke();
+        ctx.fillStyle = escuro ? '#a9b6cb' : '#667085'; ctx.fillText(valorEixo(valorEixoAtual,dinheiro), esquerda-7,y);
+    }
+    const dados = series[periodoAtivo], passo = areaW / Math.max(valores.length,1), bw = Math.min(34, passo*0.62);
+    valores.forEach((v,i)=>{
+        const x = esquerda + passo*i + (passo-bw)/2, h = areaH*v/teto, y = topo+areaH-h;
+        ctx.fillStyle = cor; ctx.beginPath(); ctx.roundRect(x,y,bw,Math.max(h,1),4); ctx.fill();
+        const mostrarRotulo = true;
+        if (mostrarRotulo) {
+            ctx.fillStyle = escuro ? '#a9b6cb' : '#667085'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.font='10px Arial';
+            ctx.fillText(dados.labels[i], esquerda+passo*i+passo/2, topo+areaH+9);
+        }
+    });
+    if (maximo === 0) { ctx.fillStyle=escuro ? '#a9b6cb' : '#667085'; ctx.textAlign='center'; ctx.font='13px Arial'; ctx.fillText('Sem registros neste período',largura/2,topo+areaH/2); }
+}
+function atualizarGraficos() {
+    const d=series[periodoAtivo];
+    desenhar('grafico-faturamento',d.faturamento,true,'#16877d');
+    desenhar('grafico-contas',d.contas,true,'#cf9144');
+    desenhar('grafico-lucro',d.lucro,true,'#278b70');
+    desenhar('grafico-unidades',d.unidades,false,'#5878b5');
+    desenhar('grafico-vendas',d.vendas,false,'#866bad');
+    document.getElementById('btn-mensal').className=periodoAtivo==='mensal'?'button':'button secondary';
+    document.getElementById('btn-anual').className=periodoAtivo==='anual'?'button':'button secondary';
+}
+document.getElementById('btn-mensal').addEventListener('click',()=>{periodoAtivo='mensal';atualizarGraficos()});
+document.getElementById('btn-anual').addEventListener('click',()=>{periodoAtivo='anual';atualizarGraficos()});
+window.addEventListener('resize',atualizarGraficos);
+window.addEventListener('tema-alterado',atualizarGraficos);
+atualizarGraficos();
+</script>
+{% endblock %}

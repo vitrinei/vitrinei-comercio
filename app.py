@@ -1,4 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash
+from decimal import Decimal
+from datetime import date
 import mysql.connector
 from config import DB_CONFIG
 
@@ -7,6 +9,59 @@ app.secret_key = "chave_super_secreta_vitrinei"
 
 def conectar():
     return mysql.connector.connect(**DB_CONFIG)
+
+
+def preparar_schema():
+    """Adiciona colunas novas de forma idempotente sem apagar dados existentes."""
+    migracoes = (
+        ("produtos", "custo_unitario", "ALTER TABLE produtos ADD COLUMN custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0"),
+        ("produtos", "taxa_percentual", "ALTER TABLE produtos ADD COLUMN taxa_percentual DECIMAL(6,2) NOT NULL DEFAULT 0"),
+        ("produtos", "estoque", "ALTER TABLE produtos ADD COLUMN estoque DECIMAL(10,3) NOT NULL DEFAULT 0"),
+        ("vendas", "custo_total", "ALTER TABLE vendas ADD COLUMN custo_total DECIMAL(10,2) NULL DEFAULT NULL"),
+        ("vendas", "taxas_total", "ALTER TABLE vendas ADD COLUMN taxas_total DECIMAL(10,2) NULL DEFAULT NULL"),
+    )
+    conexao = conectar()
+    cursor = conexao.cursor()
+    try:
+        for tabela, coluna, comando in migracoes:
+            cursor.execute(f"SHOW COLUMNS FROM `{tabela}` LIKE %s", (coluna,))
+            if cursor.fetchone() is None:
+                cursor.execute(comando)
+                print(f"Banco atualizado: coluna {tabela}.{coluna} criada.")
+        conexao.commit()
+    finally:
+        cursor.close()
+        conexao.close()
+
+
+def digitos(value):
+    return "".join(filter(str.isdigit, value or ""))
+
+
+def formatar_cpf(value):
+    numero = digitos(value)
+    if len(numero) != 11:
+        raise ValueError("O CPF deve conter exatamente 11 números.")
+    return f"{numero[:3]}.{numero[3:6]}.{numero[6:9]}-{numero[9:]}"
+
+
+def formatar_cnpj(value):
+    numero = digitos(value)
+    if len(numero) != 14:
+        raise ValueError("O CNPJ deve conter exatamente 14 números.")
+    return f"{numero[:2]}.{numero[2:5]}.{numero[5:8]}/{numero[8:12]}-{numero[12:]}"
+
+
+def formatar_telefone(value):
+    numero = digitos(value)
+    if numero.startswith("55") and len(numero) in (12, 13):
+        numero = numero[2:]
+    if len(numero) not in (10, 11):
+        raise ValueError("O telefone deve conter DDD e 8 ou 9 números.")
+    ddd, telefone = numero[:2], numero[2:]
+    if len(telefone) == 9:
+        return f"+55 ({ddd}) {telefone[:5]}-{telefone[5:]}"
+    return f"+55 ({ddd}) {telefone[:4]}-{telefone[4:]}"
 
 # ==========================================
 # ROTAS DE NAVEGAÇÃO PRINCIPAL E PAINEL
@@ -22,116 +77,266 @@ def inicio():
 def sobre():
     return render_template("sobre.html")
 
+@app.route("/planos")
+def planos():
+    return render_template("planos.html")
+
+@app.route("/afiliados")
+def afiliados():
+    return render_template("afiliados.html")
+
+@app.route("/reviews")
+def reviews():
+    return render_template("reviews.html")
+
 @app.route("/painel")
 def painel():
     if not session.get('logado'):
         return redirect("/login")
-    return render_template("index.html")
+
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT COUNT(*) AS total FROM vendas")
+    quantidade_vendas = cursor.fetchone()["total"]
+    cursor.execute("SELECT COUNT(*) AS total FROM cliente")
+    quantidade_clientes = cursor.fetchone()["total"]
+    cursor.execute("SELECT COUNT(*) AS total FROM produtos")
+    quantidade_produtos = cursor.fetchone()["total"]
+    cursor.execute("SELECT COUNT(*) AS total FROM despesas")
+    quantidade_gastos = cursor.fetchone()["total"]
+    cursor.execute("SELECT COALESCE(SUM(valor), 0) AS total FROM vendas WHERE status <> 'Cancelada'")
+    faturamento_total = Decimal(str(cursor.fetchone()["total"] or 0))
+    cursor.execute("SELECT COALESCE(SUM(valor), 0) AS total FROM despesas")
+    total_contas = Decimal(str(cursor.fetchone()["total"] or 0))
+    cursor.execute("""SELECT COALESCE(SUM(valor), 0) AS total FROM despesas
+        WHERE mensal = 1 OR COALESCE(data_vencimento, data_emissao) IS NULL
+        OR (YEAR(COALESCE(data_vencimento, data_emissao)) = YEAR(CURDATE())
+        AND MONTH(COALESCE(data_vencimento, data_emissao)) = MONTH(CURDATE()))""")
+    contas_do_mes = Decimal(str(cursor.fetchone()["total"] or 0))
+    cursor.execute("SELECT COALESCE(SUM(salario), 0) AS total FROM funcionario")
+    salarios_mensais = Decimal(str(cursor.fetchone()["total"] or 0))
+    cursor.execute("""SELECT COALESCE(SUM(valor), 0) AS total FROM vendas
+        WHERE status <> 'Cancelada' AND YEAR(data_venda) = YEAR(CURDATE())
+        AND MONTH(data_venda) = MONTH(CURDATE())""")
+    faturamento_mes = Decimal(str(cursor.fetchone()["total"] or 0))
+    cursor.execute("""SELECT COALESCE(SUM(CASE WHEN custo_total IS NOT NULL AND taxas_total IS NOT NULL
+        THEN valor-custo_total-taxas_total ELSE 0 END),0) AS total
+        FROM vendas WHERE status <> 'Cancelada' AND YEAR(data_venda)=YEAR(CURDATE()) AND MONTH(data_venda)=MONTH(CURDATE())""")
+    lucro_vendas_mes = Decimal(str(cursor.fetchone()["total"] or 0))
+    cursor.execute("""SELECT COALESCE(SUM(valor),0) AS total FROM vendas
+        WHERE status='Concluída' AND data_venda >= DATE_SUB(CURDATE(), INTERVAL 3 MONTH)""")
+    receita_ultimos_tres_meses = Decimal(str(cursor.fetchone()["total"] or 0))
+    media_receita_mensal = receita_ultimos_tres_meses / Decimal("3")
+    cursor.execute("""SELECT COALESCE(SUM(valor),0) AS total FROM despesas
+        WHERE mensal=1 OR (status <> 'Pago' AND (COALESCE(data_vencimento,data_emissao) IS NULL
+        OR COALESCE(data_vencimento,data_emissao) <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)))""")
+    contas_proximos_30_dias = Decimal(str(cursor.fetchone()["total"] or 0))
+    previsao_caixa_30_dias = media_receita_mensal - contas_proximos_30_dias - salarios_mensais
+    cursor.execute("""SELECT informacoes, estoque FROM produtos WHERE tipo <> 'Serviço' AND estoque <= 5 ORDER BY estoque, informacoes LIMIT 5""")
+    estoque_produtos_baixo = cursor.fetchall()
+    cursor.execute("""SELECT nome, quantidade_estoque AS estoque, unidade FROM materiais
+        WHERE quantidade_estoque <= 5 ORDER BY quantidade_estoque, nome LIMIT 5""")
+    estoque_materiais_baixo = cursor.fetchall()
+    cursor.execute("""SELECT informacoes,tipo,preco,custo_unitario,custo_material,mao_de_obra,taxa_percentual
+        FROM produtos WHERE preco > 0 ORDER BY informacoes""")
+    produtos_margem = cursor.fetchall()
+    cursor.close(); conexao.close()
+
+    lucro_estimado_mes = lucro_vendas_mes - contas_do_mes - salarios_mensais
+    produto_melhor_margem = None
+    for item in produtos_margem:
+        custo = Decimal(str(item["custo_material"] or 0)) + Decimal(str(item["mao_de_obra"] or 0)) if item["tipo"] == "Serviço" else Decimal(str(item["custo_unitario"] or 0))
+        preco = Decimal(str(item["preco"] or 0))
+        taxas = preco * Decimal(str(item["taxa_percentual"] or 0)) / Decimal("100")
+        lucro_unitario = preco - custo - taxas
+        if produto_melhor_margem is None or lucro_unitario > produto_melhor_margem["lucro"]:
+            produto_melhor_margem = {"nome": item["informacoes"], "lucro": lucro_unitario}
+    estatisticas = {
+        "vendas": quantidade_vendas, "clientes": quantidade_clientes,
+        "produtos": quantidade_produtos, "gastos": quantidade_gastos,
+        "faturamento_total": faturamento_total, "total_contas": total_contas,
+        "contas_do_mes": contas_do_mes, "salarios_mensais": salarios_mensais,
+        "lucro_estimado_mes": lucro_estimado_mes,
+        "previsao_caixa_30_dias": previsao_caixa_30_dias,
+        "media_receita_mensal": media_receita_mensal,
+        "contas_proximos_30_dias": contas_proximos_30_dias,
+        "estoque_produtos_baixo": estoque_produtos_baixo,
+        "estoque_materiais_baixo": estoque_materiais_baixo,
+        "produto_melhor_margem": produto_melhor_margem,
+    }
+    return render_template("index.html", estatisticas=estatisticas)
 
 # ==========================================
+# ROTAS DE CLIENTES# ==========================================
 # ROTAS DE CLIENTES
 # ==========================================
 
 @app.route("/clientes")
 def listar_clientes():
     if not session.get('logado'):
-        return redirect("/login")
-
-    try:
-        conexao = conectar()
-        cursor = conexao.cursor(dictionary=True)
-
-        cursor.execute("SELECT * FROM cliente")
-        clientes = cursor.fetchall()
-
-        cursor.close()
-        conexao.close()
-
-        html = """
-        <h1>Clientes Cadastrados</h1>
-        <a href="/clientes/novo">Cadastrar Novo Cliente</a>
-        <br><br>
-        <a href="/painel">Voltar ao Painel</a>
-        <br><br>
-        <table border="1" cellpadding="8">
-            <tr>
-                <th>ID</th>
-                <th>CPF</th>
-                <th>Nome</th>
-                <th>Telefone</th>
-                <th>Email</th>
-                <th>Data de Nascimento</th>
-            </tr>
-        """
-        
-        for cliente in clientes:
-            data_raw = cliente.get('data_nascimento')
-            data_formatada = data_raw.strftime('%d/%m/%Y') if data_raw else ''
-
-            html += f"""
-            <tr>
-                <td>{cliente.get('id_cliente', '')}</td>
-                <td>{cliente.get('cpf', '')}</td>
-                <td>{cliente.get('nome', '')}</td>
-                <td>{cliente.get('telefone', '')}</td>
-                <td>{cliente.get('email', '')}</td>
-                <td>{data_formatada}</td>
-            </tr>
-            """
-
-        html += "</table>"
-        return html
-
-    except Exception as erro:
-        return f"Erro ao listar clientes: {erro}"
+        return redirect(url_for("tela_login"))
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT id_cliente, cpf, nome, telefone, email, data_nascimento FROM cliente ORDER BY id_cliente DESC")
+    clientes = cursor.fetchall()
+    cursor.close()
+    conexao.close()
+    return render_template("cliente.html", clientes=clientes)
 
 @app.route("/clientes/novo")
 def formulario_cliente():
     if not session.get('logado'):
-        return redirect("/login")
+        return redirect(url_for("tela_login"))
+    return render_template("cliente_form.html", cliente=None)
 
-    return """
-    <h1>Cadastrar Cliente</h1>
-    <form method="POST" action="/cliente/cadastrar">
-        <label>CPF:</label><br>
-        <input type="text" name="cpf" required><br><br>
-        <label>Nome:</label><br>
-        <input type="text" name="nome" required><br><br>
-        <label>Telefone:</label><br>
-        <input type="text" name="telefone" required><br><br>
-        <label>Email:</label><br>
-        <input type="email" name="email"><br><br>
-        <button type="submit">Salvar</button>
-    </form>
-    <br>
-    <a href="/clientes">Voltar para lista</a>
-    """
-
-@app.route("/cliente/cadastrar", methods=["POST"]) 
+@app.route("/cliente/cadastrar", methods=["POST"])
 def cadastrar_cliente():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
     try:
-        cpf = request.form["cpf"]
-        nome = request.form["nome"]
-        telefone = request.form["telefone"]
-        email = request.form["email"]
+        cpf = formatar_cpf(request.form.get("cpf"))
+        telefone = formatar_telefone(request.form.get("telefone"))
+    except ValueError as erro:
+        flash(str(erro))
+        return redirect(url_for("formulario_cliente"))
+    conexao = conectar()
+    cursor = conexao.cursor()
+    cursor.execute(
+        "INSERT INTO cliente (cpf, nome, telefone, email, data_nascimento) VALUES (%s, %s, %s, %s, %s)",
+        (cpf, request.form["nome"].strip(), telefone, request.form.get("email", "").strip(), request.form.get("data_nascimento") or None)
+    )
+    conexao.commit()
+    cursor.close()
+    conexao.close()
+    flash("Cliente cadastrado.")
+    return redirect(url_for("listar_clientes"))
 
-        conexao = conectar()
-        cursor = conexao.cursor()
-
-        sql = """INSERT INTO cliente (cpf, nome, telefone, email)
-                 VALUES (%s, %s, %s, %s)"""
-        valores = (cpf, nome, telefone, email)
-
-        cursor.execute(sql, valores)
+@app.route("/clientes/<int:id_cliente>/editar", methods=["GET", "POST"])
+def editar_cliente(id_cliente):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    if request.method == "POST":
+        try:
+            cpf = formatar_cpf(request.form.get("cpf"))
+            telefone = formatar_telefone(request.form.get("telefone"))
+        except ValueError as erro:
+            cursor.close(); conexao.close()
+            flash(str(erro))
+            return redirect(url_for("editar_cliente", id_cliente=id_cliente))
+        cursor.execute(
+            "UPDATE cliente SET cpf=%s, nome=%s, telefone=%s, email=%s, data_nascimento=%s WHERE id_cliente=%s",
+            (cpf, request.form["nome"].strip(), telefone, request.form.get("email", "").strip(), request.form.get("data_nascimento") or None, id_cliente)
+        )
         conexao.commit()
-        cursor.close()
-        conexao.close()
+        cursor.close(); conexao.close()
+        flash("Cliente atualizado.")
+        return redirect(url_for("listar_clientes"))
+    cursor.execute("SELECT * FROM cliente WHERE id_cliente=%s", (id_cliente,))
+    cliente = cursor.fetchone()
+    cursor.close(); conexao.close()
+    if not cliente:
+        return redirect(url_for("listar_clientes"))
+    return render_template("cliente_form.html", cliente=cliente)
 
-        return redirect("/clientes")
-    except Exception as erro:
-        return f"Erro ao cadastrar cliente: {erro}"
+@app.route("/clientes/<int:id_cliente>/excluir", methods=["POST"])
+def excluir_cliente(id_cliente):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar()
+    cursor = conexao.cursor()
+    cursor.execute("SELECT COUNT(*) FROM vendas WHERE id_cliente=%s", (id_cliente,))
+    if cursor.fetchone()[0]:
+        cursor.close(); conexao.close()
+        flash("Este cliente tem vendas vinculadas e não pode ser excluído para preservar o histórico.")
+        return redirect(url_for("listar_clientes"))
+    cursor.execute("DELETE FROM cliente WHERE id_cliente=%s", (id_cliente,))
+    conexao.commit()
+    cursor.close(); conexao.close()
+    flash("Cliente excluído.")
+    return redirect(url_for("listar_clientes"))
 
 # ==========================================
+# ROTAS DE FUNCIONÁRIOS# ==========================================
+# ROTAS DE FUNCIONÁRIOS
+# ==========================================
+
+@app.route("/funcionarios")
+def listar_funcionarios():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT id_funcionario, nome, cargo, telefone, email, CPF, salario FROM funcionario ORDER BY nome")
+    funcionarios = cursor.fetchall()
+    cursor.close(); conexao.close()
+    return render_template("funcionarios.html", funcionarios=funcionarios)
+
+@app.route("/funcionarios/novo", methods=["GET", "POST"])
+def novo_funcionario():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    if request.method == "POST":
+        try:
+            cpf = formatar_cpf(request.form.get("cpf"))
+            telefone = formatar_telefone(request.form.get("telefone"))
+        except ValueError as erro:
+            flash(str(erro))
+            return redirect(url_for("novo_funcionario"))
+        conexao = conectar(); cursor = conexao.cursor()
+        cursor.execute(
+            "INSERT INTO funcionario (nome, cargo, telefone, email, CPF, salario) VALUES (%s, %s, %s, %s, %s, %s)",
+            (request.form["nome"].strip(), request.form["cargo"], telefone, request.form["email"].strip(), cpf, request.form["salario"])
+        )
+        conexao.commit(); cursor.close(); conexao.close()
+        flash("Funcionário cadastrado.")
+        return redirect(url_for("listar_funcionarios"))
+    return render_template("funcionario_form.html", funcionario=None)
+
+@app.route("/funcionarios/<int:id_funcionario>/editar", methods=["GET", "POST"])
+def editar_funcionario(id_funcionario):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    if request.method == "POST":
+        try:
+            cpf = formatar_cpf(request.form.get("cpf"))
+            telefone = formatar_telefone(request.form.get("telefone"))
+        except ValueError as erro:
+            cursor.close(); conexao.close(); flash(str(erro))
+            return redirect(url_for("editar_funcionario", id_funcionario=id_funcionario))
+        cursor.execute(
+            "UPDATE funcionario SET nome=%s, cargo=%s, telefone=%s, email=%s, CPF=%s, salario=%s WHERE id_funcionario=%s",
+            (request.form["nome"].strip(), request.form["cargo"], telefone, request.form["email"].strip(), cpf, request.form["salario"], id_funcionario)
+        )
+        conexao.commit(); cursor.close(); conexao.close()
+        flash("Funcionário atualizado.")
+        return redirect(url_for("listar_funcionarios"))
+    cursor.execute("SELECT * FROM funcionario WHERE id_funcionario=%s", (id_funcionario,))
+    funcionario = cursor.fetchone()
+    cursor.close(); conexao.close()
+    if not funcionario:
+        return redirect(url_for("listar_funcionarios"))
+    return render_template("funcionario_form.html", funcionario=funcionario)
+
+@app.route("/funcionarios/<int:id_funcionario>/excluir", methods=["POST"])
+def excluir_funcionario(id_funcionario):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor()
+    cursor.execute("SELECT COUNT(*) FROM vendas WHERE id_vendedor=%s", (id_funcionario,))
+    if cursor.fetchone()[0]:
+        cursor.close(); conexao.close()
+        flash("Este funcionário tem vendas vinculadas e não pode ser excluído para preservar o histórico.")
+        return redirect(url_for("listar_funcionarios"))
+    cursor.execute("DELETE FROM funcionario WHERE id_funcionario=%s", (id_funcionario,))
+    conexao.commit(); cursor.close(); conexao.close()
+    flash("Funcionário excluído.")
+    return redirect(url_for("listar_funcionarios"))
+
+# ==========================================
+# ROTAS DE USUÁRIO / AUTENTICAÇÃO# ==========================================
 # ROTAS DE USUÁRIO / AUTENTICAÇÃO
 # ==========================================
 
@@ -143,10 +348,17 @@ def tela_cadastro():
 def cadastrar_usuario():
     try:
         nome = request.form["nome"]
-        cnpj = request.form["cnpj"]
+        try:
+            cnpj = formatar_cnpj(request.form.get("cnpj"))
+            numero = formatar_telefone(request.form.get("numero"))
+        except ValueError as erro:
+            flash(str(erro))
+            return redirect(url_for("tela_cadastro"))
         endereco = request.form["endereco"]
-        numero = request.form["numero"]
-        cep = request.form["cep"]
+        cep = "".join(filter(str.isdigit, request.form.get("cep", "")))
+        if len(cep) != 8:
+            flash("Digite um CEP válido com 8 números.")
+            return redirect(url_for("tela_cadastro"))
         email = request.form["email"]
         senha = request.form["senha"]
 
@@ -205,6 +417,369 @@ def logout():
     return redirect(url_for("tela_login"))
 
 # ==========================================
+# ROTAS DE PRODUTOS
+# ==========================================
+
+@app.route("/produtos")
+def listar_produtos():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT id_produto,validade,tipo,informacoes,preco,quantidade,unidade_medida,estoque,custo_unitario,custo_material,mao_de_obra,taxa_percentual FROM produtos ORDER BY id_produto DESC")
+    produtos = cursor.fetchall()
+    cursor.close(); conexao.close()
+    return render_template("produtos.html", produtos=produtos)
+
+
+def persistir_produto(cursor, form, id_produto=None):
+    nome = form["informacoes"].strip()
+    categoria = form["tipo"]
+    validade = form.get("validade") or None
+    quantidade = form.get("quantidade") or None
+    unidade = form.get("unidade_medida") or None
+    estoque = Decimal(str(form.get("estoque") or 0)) if categoria != "Serviço" else Decimal("0")
+    custo_unitario = Decimal(str(form.get("custo_unitario") or 0)) if categoria != "Serviço" else Decimal("0")
+    mao_de_obra = Decimal(str(form.get("mao_de_obra") or 0)) if categoria == "Serviço" else Decimal("0")
+    percentual_lucro = Decimal(str(form.get("percentual_lucro") or 0))
+    taxa_percentual = Decimal(str(form.get("taxa_percentual") or 0))
+    if percentual_lucro < 0 or taxa_percentual < 0 or taxa_percentual >= 100:
+        raise ValueError("Informe margens válidas e uma taxa menor que 100%.")
+    if estoque < 0 or custo_unitario < 0 or mao_de_obra < 0:
+        raise ValueError("Estoque e custos não podem ser negativos.")
+
+    custo_material = Decimal("0.00")
+    materiais_usados = []
+    if categoria == "Serviço":
+        for id_material, quantidade_material in zip(form.getlist("material_id"), form.getlist("material_quantidade")):
+            if not id_material or not quantidade_material:
+                continue
+            quantidade_material = Decimal(str(quantidade_material))
+            if quantidade_material <= 0:
+                continue
+            cursor.execute("SELECT custo_unitario FROM materiais WHERE id_material=%s", (id_material,))
+            material = cursor.fetchone()
+            if material:
+                custo = Decimal(str(material["custo_unitario"] or 0))
+                custo_material += custo * quantidade_material
+                materiais_usados.append((int(id_material), quantidade_material, custo))
+        quantidade, unidade, validade = 1, "serviço", None
+        custo_base = custo_material + mao_de_obra
+    else:
+        custo_base = custo_unitario
+    if form.get("usar_preco_sugerido") == "1":
+        preco = (custo_base * (Decimal("1") + percentual_lucro / Decimal("100")) / (Decimal("1") - taxa_percentual / Decimal("100"))).quantize(Decimal("0.01"))
+    else:
+        preco = Decimal(str(form.get("preco") or 0)).quantize(Decimal("0.01"))
+        if preco < 0:
+            raise ValueError("O preço de venda não pode ser negativo.")
+    values = (validade, categoria, nome, preco, quantidade, unidade, custo_material, mao_de_obra,
+              percentual_lucro, custo_unitario, taxa_percentual, estoque)
+    if id_produto is None:
+        cursor.execute("""INSERT INTO produtos (validade,tipo,informacoes,preco,quantidade,unidade_medida,
+            custo_material,mao_de_obra,percentual_lucro,custo_unitario,taxa_percentual,estoque)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", values)
+        id_produto = cursor.lastrowid
+    else:
+        cursor.execute("""UPDATE produtos SET validade=%s,tipo=%s,informacoes=%s,preco=%s,quantidade=%s,
+            unidade_medida=%s,custo_material=%s,mao_de_obra=%s,percentual_lucro=%s,custo_unitario=%s,
+            taxa_percentual=%s,estoque=%s WHERE id_produto=%s""", values + (id_produto,))
+        cursor.execute("DELETE FROM produto_materiais WHERE id_produto=%s", (id_produto,))
+    for id_material, qtd, custo in materiais_usados:
+        cursor.execute("INSERT INTO produto_materiais (id_produto,id_material,quantidade,custo_unitario) VALUES (%s,%s,%s,%s)",
+                       (id_produto, id_material, qtd, custo))
+    return categoria
+
+
+@app.route("/produtos/novo", methods=["GET", "POST"])
+def novo_produto():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    if request.method == "POST":
+        try:
+            categoria = persistir_produto(cursor, request.form)
+            conexao.commit()
+        except (ValueError, ArithmeticError) as erro:
+            conexao.rollback(); cursor.close(); conexao.close()
+            flash(str(erro))
+            return redirect(url_for("novo_produto"))
+        cursor.close(); conexao.close()
+        flash("Serviço e preço com taxas calculados." if categoria == "Serviço" else "Produto e preço sugerido cadastrados.")
+        return redirect(url_for("listar_produtos"))
+    cursor.execute("SELECT id_material,nome,unidade,custo_unitario FROM materiais ORDER BY nome")
+    materiais = cursor.fetchall()
+    cursor.close(); conexao.close()
+    return render_template("produto_form.html", produto=None, materiais=materiais, composicao=[], usar_preco_sugerido=True)
+
+@app.route("/produtos/<int:id_produto>/editar", methods=["GET", "POST"])
+def editar_produto(id_produto):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    if request.method == "POST":
+        try:
+            categoria = persistir_produto(cursor, request.form, id_produto)
+            conexao.commit()
+        except (ValueError, ArithmeticError) as erro:
+            conexao.rollback(); cursor.close(); conexao.close()
+            flash(str(erro))
+            return redirect(url_for("editar_produto", id_produto=id_produto))
+        cursor.close(); conexao.close()
+        flash("Serviço e preço com taxas recalculados." if categoria == "Serviço" else "Produto e preço atualizado.")
+        return redirect(url_for("listar_produtos"))
+    cursor.execute("SELECT * FROM produtos WHERE id_produto=%s", (id_produto,))
+    produto = cursor.fetchone()
+    if not produto:
+        cursor.close(); conexao.close(); return redirect(url_for("listar_produtos"))
+    cursor.execute("SELECT id_material,nome,unidade,custo_unitario FROM materiais ORDER BY nome")
+    materiais = cursor.fetchall()
+    cursor.execute("SELECT id_material,quantidade FROM produto_materiais WHERE id_produto=%s", (id_produto,))
+    composicao = cursor.fetchall()
+    custo_existente = (Decimal(str(produto["custo_material"] or 0)) + Decimal(str(produto["mao_de_obra"] or 0))) if produto["tipo"] == "Serviço" else Decimal(str(produto.get("custo_unitario") or 0))
+    cursor.close(); conexao.close()
+    return render_template("produto_form.html", produto=produto, materiais=materiais, composicao=composicao, usar_preco_sugerido=custo_existente > 0)
+
+@app.route("/produtos/<int:id_produto>/excluir", methods=["POST"])
+def excluir_produto(id_produto):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor()
+    cursor.execute("DELETE FROM produtos WHERE id_produto=%s", (id_produto,))
+    conexao.commit(); cursor.close(); conexao.close()
+    flash("Produto ou serviço excluído.")
+    return redirect(url_for("listar_produtos"))
+
+@app.route("/materiais")
+def listar_materiais():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT id_material,nome,quantidade_estoque,unidade,custo_unitario FROM materiais ORDER BY nome")
+    materiais = cursor.fetchall()
+    cursor.close(); conexao.close()
+    return render_template("materiais.html", materiais=materiais)
+
+@app.route("/materiais/novo", methods=["GET", "POST"])
+def novo_material():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    if request.method == "POST":
+        conexao = conectar(); cursor = conexao.cursor()
+        cursor.execute("INSERT INTO materiais (nome,quantidade_estoque,unidade,custo_unitario) VALUES (%s,%s,%s,%s)",
+            (request.form["nome"].strip(),request.form["quantidade_estoque"],request.form["unidade"],request.form["custo_unitario"]))
+        conexao.commit(); cursor.close(); conexao.close()
+        flash("Material cadastrado.")
+        return redirect(url_for("listar_materiais"))
+    return render_template("material_form.html", material=None)
+
+@app.route("/materiais/<int:id_material>/editar", methods=["GET", "POST"])
+def editar_material(id_material):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    if request.method == "POST":
+        cursor.execute("UPDATE materiais SET nome=%s,quantidade_estoque=%s,unidade=%s,custo_unitario=%s WHERE id_material=%s",
+            (request.form["nome"].strip(),request.form["quantidade_estoque"],request.form["unidade"],request.form["custo_unitario"],id_material))
+        conexao.commit(); cursor.close(); conexao.close()
+        flash("Material atualizado.")
+        return redirect(url_for("listar_materiais"))
+    cursor.execute("SELECT * FROM materiais WHERE id_material=%s", (id_material,)); material = cursor.fetchone()
+    cursor.close(); conexao.close()
+    if not material: return redirect(url_for("listar_materiais"))
+    return render_template("material_form.html", material=material)
+
+@app.route("/materiais/<int:id_material>/excluir", methods=["POST"])
+def excluir_material(id_material):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor()
+    cursor.execute("SELECT COUNT(*) FROM produto_materiais WHERE id_material=%s", (id_material,))
+    if cursor.fetchone()[0]:
+        cursor.close(); conexao.close(); flash("O material está associado a um serviço e não pode ser excluído.")
+        return redirect(url_for("listar_materiais"))
+    cursor.execute("DELETE FROM materiais WHERE id_material=%s", (id_material,))
+    conexao.commit(); cursor.close(); conexao.close()
+    flash("Material excluído.")
+    return redirect(url_for("listar_materiais"))
+
+# ==========================================
+# ROTAS DE GASTOS / DESPESAS# ==========================================
+# ROTAS DE GASTOS / DESPESAS
+# ==========================================
+
+@app.route("/gastos")
+def listar_gastos():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT id_despesas,descricao,valor,data_emissao,data_vencimento,status,mensal FROM despesas ORDER BY id_despesas DESC")
+    gastos = cursor.fetchall()
+    cursor.close(); conexao.close()
+    return render_template("gastos.html", gastos=gastos)
+
+@app.route("/gastos/novo", methods=["GET", "POST"])
+def novo_gasto():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    if request.method == "POST":
+        conexao = conectar(); cursor = conexao.cursor()
+        cursor.execute("INSERT INTO despesas (descricao,valor,data_emissao,data_vencimento,status,mensal) VALUES (%s,%s,%s,%s,%s,%s)",
+            (request.form["descricao"].strip(),request.form["valor"],request.form.get("data_emissao") or None,request.form.get("data_vencimento") or None,request.form["status"],1 if request.form.get("mensal") else 0))
+        conexao.commit(); cursor.close(); conexao.close()
+        flash("Conta ou gasto cadastrado.")
+        return redirect(url_for("ver_contas"))
+    return render_template("gasto_form.html", gasto=None)
+
+@app.route("/gastos/<int:id_despesas>/editar", methods=["GET", "POST"])
+def editar_gasto(id_despesas):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    if request.method == "POST":
+        cursor.execute("UPDATE despesas SET descricao=%s,valor=%s,data_emissao=%s,data_vencimento=%s,status=%s,mensal=%s WHERE id_despesas=%s",
+            (request.form["descricao"].strip(),request.form["valor"],request.form.get("data_emissao") or None,request.form.get("data_vencimento") or None,request.form["status"],1 if request.form.get("mensal") else 0,id_despesas))
+        conexao.commit(); cursor.close(); conexao.close()
+        flash("Conta ou gasto atualizado.")
+        return redirect(url_for("ver_contas"))
+    cursor.execute("SELECT * FROM despesas WHERE id_despesas=%s", (id_despesas,)); gasto=cursor.fetchone()
+    cursor.close(); conexao.close()
+    if not gasto: return redirect(url_for("ver_contas"))
+    return render_template("gasto_form.html", gasto=gasto)
+
+@app.route("/gastos/<int:id_despesas>/excluir", methods=["POST"])
+def excluir_gasto(id_despesas):
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor()
+    cursor.execute("DELETE FROM despesas WHERE id_despesas=%s", (id_despesas,))
+    conexao.commit(); cursor.close(); conexao.close()
+    flash("Conta ou gasto excluído.")
+    return redirect(url_for("ver_contas"))
+
+# ==========================================
+# CONTAS E RESUMO DE GASTOS# ==========================================
+# CONTAS E RESUMO DE GASTOS
+# ==========================================
+
+@app.route("/contas")
+def ver_contas():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+    conexao = conectar(); cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT id_despesas,descricao,valor,data_emissao,data_vencimento,status,mensal FROM despesas ORDER BY data_vencimento IS NULL,data_vencimento,id_despesas DESC")
+    contas = cursor.fetchall()
+    cursor.close(); conexao.close()
+    total_gastos = sum((Decimal(str(c.get("valor") or 0)) for c in contas), Decimal("0.00"))
+    total_aberto = sum((Decimal(str(c.get("valor") or 0)) for c in contas if (c.get("status") or "").casefold() != "pago"), Decimal("0.00"))
+    total_pago = sum((Decimal(str(c.get("valor") or 0)) for c in contas if (c.get("status") or "").casefold() == "pago"), Decimal("0.00"))
+    atrasadas = sum(1 for c in contas if (c.get("status") or "").casefold() in ("atrasado", "atrasada"))
+    mensal = sum((Decimal(str(c.get("valor") or 0)) for c in contas if c.get("mensal")), Decimal("0.00"))
+    return render_template("contas.html", contas=contas,total_gastos=total_gastos,total_aberto=total_aberto,total_pago=total_pago,quantidade_atrasadas=atrasadas,total_mensal=mensal)
+
+# ==========================================
+# ROTAS DE VENDAS# ==========================================
+# RELATÓRIOS GRÁFICOS
+# ==========================================
+
+@app.route("/relatorios")
+def relatorios():
+    if not session.get('logado'):
+        return redirect(url_for("tela_login"))
+
+    hoje = date.today()
+    meses = []
+    for distancia in range(11, -1, -1):
+        indice = hoje.year * 12 + hoje.month - 1 - distancia
+        ano, mes0 = divmod(indice, 12)
+        meses.append((ano, mes0 + 1))
+    anos = list(range(hoje.year - 4, hoje.year + 1))
+    indices_meses = {periodo: i for i, periodo in enumerate(meses)}
+    indices_anos = {ano: i for i, ano in enumerate(anos)}
+    faturamento_mensal = [0.0] * 12
+    lucro_mensal = [0.0] * 12
+    unidades_mensais = [0] * 12
+    vendas_mensais = [0] * 12
+    faturamento_anual = [0.0] * len(anos)
+    lucro_anual = [0.0] * len(anos)
+    unidades_anuais = [0] * len(anos)
+    vendas_anuais = [0] * len(anos)
+
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    cursor.execute("SELECT data_venda, valor, quantidade, status, custo_total, taxas_total FROM vendas WHERE data_venda >= %s", (date(anos[0], 1, 1),))
+    for venda in cursor.fetchall():
+        if (venda.get("status") or "").casefold() == "cancelada":
+            continue
+        data_venda = venda["data_venda"]
+        valor = float(venda.get("valor") or 0)
+        unidades = int(venda.get("quantidade") or 1)
+        lucro = None
+        if venda.get("custo_total") is not None and venda.get("taxas_total") is not None:
+            lucro = valor - float(venda["custo_total"]) - float(venda["taxas_total"])
+        idx = indices_meses.get((data_venda.year, data_venda.month))
+        if idx is not None:
+            faturamento_mensal[idx] += valor
+            if lucro is not None:
+                lucro_mensal[idx] += lucro
+            unidades_mensais[idx] += unidades
+            vendas_mensais[idx] += 1
+        idx_ano = indices_anos.get(data_venda.year)
+        if idx_ano is not None:
+            faturamento_anual[idx_ano] += valor
+            if lucro is not None:
+                lucro_anual[idx_ano] += lucro
+            unidades_anuais[idx_ano] += unidades
+            vendas_anuais[idx_ano] += 1
+
+    contas_mensais = [0.0] * 12
+    contas_anuais = [0.0] * len(anos)
+    cursor.execute("SELECT valor, mensal, data_emissao, data_vencimento FROM despesas")
+    for conta in cursor.fetchall():
+        valor = float(conta.get("valor") or 0)
+        data_inicio = conta.get("data_emissao") or conta.get("data_vencimento")
+        mensal = bool(conta.get("mensal"))
+        if mensal:
+            inicio = (data_inicio.year, data_inicio.month) if data_inicio else (hoje.year, hoje.month)
+            for idx, periodo in enumerate(meses):
+                if inicio <= periodo <= (hoje.year, hoje.month):
+                    contas_mensais[idx] += valor
+            for idx, ano in enumerate(anos):
+                primeiro_mes = inicio[1] if inicio[0] == ano else 1 if inicio[0] < ano else 13
+                ultimo_mes = hoje.month if ano == hoje.year else 12 if ano < hoje.year else 0
+                if primeiro_mes <= ultimo_mes:
+                    contas_anuais[idx] += valor * (ultimo_mes - primeiro_mes + 1)
+        else:
+            periodo = (data_inicio.year, data_inicio.month) if data_inicio else (hoje.year, hoje.month)
+            idx = indices_meses.get(periodo)
+            if idx is not None:
+                contas_mensais[idx] += valor
+            idx_ano = indices_anos.get(periodo[0])
+            if idx_ano is not None:
+                contas_anuais[idx_ano] += valor
+
+    cursor.close(); conexao.close()
+    nomes_meses = ("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
+    dados = {
+        "mensal": {
+            "labels": [f"{nomes_meses[mes - 1]}/{str(ano)[-2:]}" for ano, mes in meses],
+            "faturamento": [round(v, 2) for v in faturamento_mensal],
+            "lucro": [round(v, 2) for v in lucro_mensal],
+            "contas": [round(v, 2) for v in contas_mensais],
+            "unidades": unidades_mensais,
+            "vendas": vendas_mensais,
+        },
+        "anual": {
+            "labels": [str(ano) for ano in anos],
+            "faturamento": [round(v, 2) for v in faturamento_anual],
+            "lucro": [round(v, 2) for v in lucro_anual],
+            "contas": [round(v, 2) for v in contas_anuais],
+            "unidades": unidades_anuais,
+            "vendas": vendas_anuais,
+        },
+    }
+    return render_template("relatorios.html", dados=dados)
+
+# ==========================================
 # ROTAS DE VENDAS
 # ==========================================
 
@@ -224,9 +799,14 @@ def tela_vendas():
             v.valor,
             v.data_venda,
             v.status,
-            c.nome AS nome_cliente
+            v.quantidade,
+            v.custo_total,
+            v.taxas_total,
+            c.nome AS nome_cliente,
+            f.nome AS nome_vendedor
         FROM vendas v
         INNER JOIN cliente c ON v.id_cliente = c.id_cliente
+        INNER JOIN funcionario f ON v.id_vendedor = f.id_funcionario
     """
     cursor.execute(query)
     vendas = cursor.fetchall()
@@ -246,37 +826,74 @@ def registrar_vendas():
     cursor = conexao.cursor(dictionary=True)
 
     if request.method == "POST":
-        id_vendedor = request.form["id_vendedor"]
-        id_cliente = request.form["id_cliente"]
-        descricao_venda = request.form["descricao_venda"]
-        valor = request.form["valor"]
-        data_venda = request.form["data_venda"]
-        status = request.form["status"]
-
-        query = """
-            INSERT INTO vendas (id_vendedor, id_cliente, descricao_venda, valor, data_venda, status)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """
-        cursor.execute(query, (id_vendedor, id_cliente, descricao_venda, valor, data_venda, status))
-        conexao.commit()
-        
-        cursor.close()
-        conexao.close()
-
+        try:
+            quantidade = int(request.form.get("quantidade", "1"))
+            if quantidade < 1:
+                raise ValueError("A quantidade deve ser maior que zero.")
+            id_vendedor = int(request.form["id_vendedor"])
+            id_cliente = int(request.form["id_cliente"])
+            id_produto = int(request.form["id_produto"])
+            data_venda = request.form["data_venda"]
+            status = request.form["status"]
+            cursor.execute("SELECT * FROM produtos WHERE id_produto=%s FOR UPDATE", (id_produto,))
+            produto = cursor.fetchone()
+            if not produto:
+                raise ValueError("Selecione um produto válido.")
+            quantidade_decimal = Decimal(quantidade)
+            categoria_servico = produto["tipo"] == "Serviço"
+            custo_unitario = (Decimal(str(produto["custo_material"] or 0)) + Decimal(str(produto["mao_de_obra"] or 0))) if categoria_servico else Decimal(str(produto["custo_unitario"] or 0))
+            if status != "Cancelada" and categoria_servico:
+                cursor.execute("""SELECT pm.id_material,pm.quantidade,m.nome,m.quantidade_estoque
+                    FROM produto_materiais pm JOIN materiais m ON m.id_material=pm.id_material
+                    WHERE pm.id_produto=%s FOR UPDATE""", (id_produto,))
+                composicao = cursor.fetchall()
+                for material in composicao:
+                    requerido = Decimal(str(material["quantidade"])) * quantidade_decimal
+                    if Decimal(str(material["quantidade_estoque"])) < requerido:
+                        raise ValueError(f"Estoque insuficiente de {material['nome']}. Necessário: {requerido}.")
+            elif status != "Cancelada":
+                if Decimal(str(produto["estoque"] or 0)) < quantidade_decimal:
+                    raise ValueError(f"Estoque insuficiente de {produto['informacoes']}. Disponível: {produto['estoque']}.")
+            preco_unitario = Decimal(str(produto["preco"]))
+            valor = (preco_unitario * quantidade_decimal).quantize(Decimal("0.01"))
+            taxa_total = (valor * Decimal(str(produto["taxa_percentual"] or 0)) / Decimal("100")).quantize(Decimal("0.01"))
+            custo_total = (custo_unitario * quantidade_decimal).quantize(Decimal("0.01"))
+            if status != "Cancelada":
+                if categoria_servico:
+                    for material in composicao:
+                        requerido = Decimal(str(material["quantidade"])) * quantidade_decimal
+                        cursor.execute("UPDATE materiais SET quantidade_estoque=quantidade_estoque-%s WHERE id_material=%s", (requerido, material["id_material"]))
+                else:
+                    cursor.execute("UPDATE produtos SET estoque=estoque-%s WHERE id_produto=%s", (quantidade_decimal, id_produto))
+            cursor.execute("""INSERT INTO vendas
+                (id_vendedor,id_cliente,descricao_venda,valor,data_venda,status,quantidade,custo_total,taxas_total)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (id_vendedor,id_cliente,produto["informacoes"],valor,data_venda,status,quantidade,custo_total,taxa_total))
+            conexao.commit()
+        except (ValueError, ArithmeticError, KeyError) as erro:
+            conexao.rollback(); cursor.close(); conexao.close()
+            flash(str(erro))
+            return redirect(url_for("registrar_vendas"))
+        cursor.close(); conexao.close()
+        flash("Venda registrada; estoque e custos atualizados." if status != "Cancelada" else "Venda cancelada registrada sem movimentar estoque.")
         return redirect(url_for("tela_vendas"))
 
-    # Requisição GET (AQUI ONDE MUDA)
-    cursor.execute("SELECT id_vendedor, nome_vendedor AS nome FROM vendedor")
+    # Busca no banco apenas os funcionários com o cargo 'Vendedor'
+    cursor.execute("SELECT id_funcionario AS id_vendedor, nome FROM funcionario WHERE cargo = %s ORDER BY nome", ("Vendedor",))
     vendedores = cursor.fetchall()
 
     cursor.execute("SELECT id_cliente, nome FROM cliente")
     clientes = cursor.fetchall()
 
+    cursor.execute("""SELECT id_produto,informacoes,preco,tipo,estoque,custo_unitario,custo_material,mao_de_obra,taxa_percentual,
+        CASE WHEN tipo='Serviço' THEN COALESCE(custo_material,0)+COALESCE(mao_de_obra,0) ELSE COALESCE(custo_unitario,0) END AS custo_estimado
+        FROM produtos ORDER BY informacoes""")
+    produtos = cursor.fetchall()
+
     cursor.close()
     conexao.close()
 
-    return render_template("registrar_vendas.html", vendedores=vendedores, clientes=clientes)
-
+    return render_template("registrar_vendas.html", vendedores=vendedores, clientes=clientes, produtos=produtos)
 
 if __name__ == "__main__":
     app.run(debug=True)

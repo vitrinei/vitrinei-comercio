@@ -1,23 +1,8 @@
 {% extends "base.html" %}
-
-
+{% block titulo %}Clientes | Vitrinei{% endblock %}
 {% block conteudo %}
-
-<h1></h1>
-
-<h2><b>Clientes Cadastrados </h2></b>
-
-<table>
-    <thead>
-
-        <th>id_cliente</th>
-        <th>CPF</th>
-        <th>nome</th>
-        <th>telefone</th>
-        <th>email</th>
-        <th>data_nascimento</th>
-
-    </thead>
-</table>
-
+<div class="page-head"><div><h1>Clientes</h1><p class="subtitle">Consulte e atualize os clientes cadastrados.</p></div><a class="button" href="{{ url_for('formulario_cliente') }}">+ Adicionar cliente</a></div>
+<div class="panel table-wrap"><table><thead><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>E-mail</th><th>Ações</th></tr></thead><tbody>
+{% for cliente in clientes %}<tr><td>{{ cliente.nome }}</td><td>{{ cliente.cpf }}</td><td>{{ cliente.telefone }}</td><td>{{ cliente.email }}</td><td><a class="button secondary" href="{{ url_for('editar_cliente', id_cliente=cliente.id_cliente) }}">Editar</a> <form style="display:inline" method="post" action="{{ url_for('excluir_cliente', id_cliente=cliente.id_cliente) }}" onsubmit="return confirm('Excluir este cliente?')"><button class="button secondary" type="submit">Excluir</button></form></td></tr>{% else %}<tr><td class="empty" colspan="5">Nenhum cliente cadastrado.</td></tr>{% endfor %}
+</tbody></table></div>
 {% endblock %}
