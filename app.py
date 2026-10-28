@@ -17,6 +17,7 @@ def preparar_schema():
         ("produtos", "custo_unitario", "ALTER TABLE produtos ADD COLUMN custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0"),
         ("produtos", "taxa_percentual", "ALTER TABLE produtos ADD COLUMN taxa_percentual DECIMAL(6,2) NOT NULL DEFAULT 0"),
         ("produtos", "estoque", "ALTER TABLE produtos ADD COLUMN estoque DECIMAL(10,3) NOT NULL DEFAULT 0"),
+        ("despesas", "mensal", "ALTER TABLE despesas ADD COLUMN mensal TINYINT(1) NOT NULL DEFAULT 0"),
         ("vendas", "custo_total", "ALTER TABLE vendas ADD COLUMN custo_total DECIMAL(10,2) NULL DEFAULT NULL"),
         ("vendas", "taxas_total", "ALTER TABLE vendas ADD COLUMN taxas_total DECIMAL(10,2) NULL DEFAULT NULL"),
     )
@@ -896,4 +897,5 @@ def registrar_vendas():
     return render_template("registrar_vendas.html", vendedores=vendedores, clientes=clientes, produtos=produtos)
 
 if __name__ == "__main__":
+    preparar_schema()
     app.run(debug=True)
