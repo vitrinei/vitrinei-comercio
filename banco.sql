@@ -11,10 +11,6 @@ TO 'vitrinei'@'localhost';
 
 FLUSH PRIVILEGES;
 
-SHOW DATABASES;
-
-SELECT user FROM mysql.user;
-
 CREATE TABLE IF NOT EXISTS cliente(
 id_cliente int auto_increment primary key,
 CPF varchar (14) not null,
@@ -37,11 +33,6 @@ custo_material DECIMAL(10,2) DEFAULT 0,
 mao_de_obra DECIMAL(10,2) DEFAULT 0,
 percentual_lucro DECIMAL(6,2) DEFAULT 0
 );
-
-INSERT INTO produtos (validade, tipo, informacoes, preco) VALUES
-('2026-12-31', 'Alimento', 'Pacote de Arroz 5kg', '25.90'),
-('2027-06-15', 'Bebida', 'Suco Natural de Laranja 1L', '8.50'),
-('2028-01-10', 'Limpeza', 'Detergente Neutro 500ml', '3.20');
 
 select * from produtos;
 
@@ -94,15 +85,8 @@ CREATE TABLE IF NOT EXISTS usuario (
 
 
 ---------------------------------------------------------------------------
--- Rafael-67
-CREATE USER IF NOT EXISTS 'vitrinei'@'localhost' IDENTIFIED BY 'projeto1';
-
-CREATE DATABASE IF NOT EXISTS vitrinei;
+-- Compatibilidade com bancos criados pelas versões anteriores do projeto.
 USE vitrinei;
-
--- Ajustado 'vitrinei.*'
-GRANT ALL PRIVILEGES ON vitrinei.* TO 'vitrinei'@'localhost';
-FLUSH PRIVILEGES;
 
 -- Tabela Cliente
 CREATE TABLE IF NOT EXISTS cliente (
@@ -123,10 +107,15 @@ CREATE TABLE IF NOT EXISTS produtos (
     preco DECIMAL(10,2) NOT NULL
 );
 
-INSERT INTO produtos (validade, tipo, informacoes, preco) VALUES
-('2026-12-31', 'Alimento', 'Pacote de Arroz 5kg', 25.90),
-('2027-06-15', 'Bebida', 'Suco Natural de Laranja 1L', 8.50),
-('2028-01-10', 'Limpeza', 'Detergente Neutro 500ml', 3.20);
+INSERT INTO produtos (validade, tipo, informacoes, preco)
+SELECT '2026-12-31', 'Alimento', 'Pacote de Arroz 5kg', 25.90
+WHERE NOT EXISTS (SELECT 1 FROM produtos WHERE informacoes='Pacote de Arroz 5kg');
+INSERT INTO produtos (validade, tipo, informacoes, preco)
+SELECT '2027-06-15', 'Bebida', 'Suco Natural de Laranja 1L', 8.50
+WHERE NOT EXISTS (SELECT 1 FROM produtos WHERE informacoes='Suco Natural de Laranja 1L');
+INSERT INTO produtos (validade, tipo, informacoes, preco)
+SELECT '2028-01-10', 'Limpeza', 'Detergente Neutro 500ml', 3.20
+WHERE NOT EXISTS (SELECT 1 FROM produtos WHERE informacoes='Detergente Neutro 500ml');
 
 -- Tabela Funcionario
 CREATE TABLE IF NOT EXISTS funcionario (
@@ -140,9 +129,12 @@ CREATE TABLE IF NOT EXISTS funcionario (
 );
 
 -- Correção: INSERT direcionado para 'funcionario'
-INSERT INTO funcionario (nome, telefone, email, CPF) VALUES
-('Pedro Santos', '(11) 91234-5678', 'pedro.contratado@email.com', '12345678901'),
-('Ana Paula', '(21) 98888-7777', 'ana.paula@email.com', '98765432100');
+INSERT INTO funcionario (nome, telefone, email, CPF)
+SELECT 'Pedro Santos', '(11) 91234-5678', 'pedro.contratado@email.com', '12345678901'
+WHERE NOT EXISTS (SELECT 1 FROM funcionario WHERE email='pedro.contratado@email.com');
+INSERT INTO funcionario (nome, telefone, email, CPF)
+SELECT 'Ana Paula', '(21) 98888-7777', 'ana.paula@email.com', '98765432100'
+WHERE NOT EXISTS (SELECT 1 FROM funcionario WHERE email='ana.paula@email.com');
 
 -- Tabela Despesas (valor alterado para DECIMAL)
 CREATE TABLE IF NOT EXISTS despesas (

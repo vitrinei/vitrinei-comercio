@@ -14,16 +14,40 @@ def conectar():
 def preparar_schema():
     """Adiciona colunas novas de forma idempotente sem apagar dados existentes."""
     migracoes = (
+        ("produtos", "quantidade", "ALTER TABLE produtos ADD COLUMN quantidade DECIMAL(10,3) NULL"),
+        ("produtos", "unidade_medida", "ALTER TABLE produtos ADD COLUMN unidade_medida VARCHAR(20) NULL"),
+        ("produtos", "custo_material", "ALTER TABLE produtos ADD COLUMN custo_material DECIMAL(10,2) DEFAULT 0"),
+        ("produtos", "mao_de_obra", "ALTER TABLE produtos ADD COLUMN mao_de_obra DECIMAL(10,2) DEFAULT 0"),
+        ("produtos", "percentual_lucro", "ALTER TABLE produtos ADD COLUMN percentual_lucro DECIMAL(6,2) DEFAULT 0"),
         ("produtos", "custo_unitario", "ALTER TABLE produtos ADD COLUMN custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0"),
         ("produtos", "taxa_percentual", "ALTER TABLE produtos ADD COLUMN taxa_percentual DECIMAL(6,2) NOT NULL DEFAULT 0"),
         ("produtos", "estoque", "ALTER TABLE produtos ADD COLUMN estoque DECIMAL(10,3) NOT NULL DEFAULT 0"),
+        ("funcionario", "cargo", "ALTER TABLE funcionario ADD COLUMN cargo VARCHAR(50) NOT NULL DEFAULT 'Vendedor'"),
+        ("funcionario", "salario", "ALTER TABLE funcionario ADD COLUMN salario DECIMAL(10,2) NOT NULL DEFAULT 0"),
         ("despesas", "mensal", "ALTER TABLE despesas ADD COLUMN mensal TINYINT(1) NOT NULL DEFAULT 0"),
+        ("vendas", "quantidade", "ALTER TABLE vendas ADD COLUMN quantidade INT NOT NULL DEFAULT 1"),
         ("vendas", "custo_total", "ALTER TABLE vendas ADD COLUMN custo_total DECIMAL(10,2) NULL DEFAULT NULL"),
         ("vendas", "taxas_total", "ALTER TABLE vendas ADD COLUMN taxas_total DECIMAL(10,2) NULL DEFAULT NULL"),
     )
     conexao = conectar()
     cursor = conexao.cursor()
     try:
+        cursor.execute("""CREATE TABLE IF NOT EXISTS materiais (
+            id_material INT AUTO_INCREMENT PRIMARY KEY,
+            nome VARCHAR(100) NOT NULL,
+            quantidade_estoque DECIMAL(10,3) NOT NULL DEFAULT 0,
+            unidade VARCHAR(20) NOT NULL,
+            custo_unitario DECIMAL(10,2) NOT NULL DEFAULT 0
+        )""")
+        cursor.execute("""CREATE TABLE IF NOT EXISTS produto_materiais (
+            id_produto_material INT AUTO_INCREMENT PRIMARY KEY,
+            id_produto INT NOT NULL,
+            id_material INT NOT NULL,
+            quantidade DECIMAL(10,3) NOT NULL,
+            custo_unitario DECIMAL(10,2) NOT NULL,
+            FOREIGN KEY (id_produto) REFERENCES produtos(id_produto) ON DELETE CASCADE,
+            FOREIGN KEY (id_material) REFERENCES materiais(id_material)
+        )""")
         cursor.execute("""CREATE TABLE IF NOT EXISTS venda_itens (
             id_venda_item INT AUTO_INCREMENT PRIMARY KEY,
             id_venda INT NOT NULL,
@@ -39,6 +63,10 @@ def preparar_schema():
             if cursor.fetchone() is None:
                 cursor.execute(comando)
                 print(f"Banco atualizado: coluna {tabela}.{coluna} criada.")
+        cursor.execute("SHOW COLUMNS FROM `produtos` LIKE %s", ("validade",))
+        validade = cursor.fetchone()
+        if validade and str(validade[2]).upper() == "NO":
+            cursor.execute("ALTER TABLE produtos MODIFY validade DATE NULL")
         conexao.commit()
     finally:
         cursor.close()
