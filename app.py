@@ -24,6 +24,16 @@ def preparar_schema():
     conexao = conectar()
     cursor = conexao.cursor()
     try:
+        cursor.execute("""CREATE TABLE IF NOT EXISTS venda_itens (
+            id_venda_item INT AUTO_INCREMENT PRIMARY KEY,
+            id_venda INT NOT NULL,
+            id_produto INT NULL,
+            nome_produto VARCHAR(100) NOT NULL,
+            quantidade INT NOT NULL,
+            preco_unitario DECIMAL(10,2) NOT NULL,
+            subtotal DECIMAL(10,2) NOT NULL,
+            FOREIGN KEY (id_venda) REFERENCES vendas(id_venda) ON DELETE CASCADE
+        )""")
         for tabela, coluna, comando in migracoes:
             cursor.execute(f"SHOW COLUMNS FROM `{tabela}` LIKE %s", (coluna,))
             if cursor.fetchone() is None:
@@ -828,48 +838,90 @@ def registrar_vendas():
 
     if request.method == "POST":
         try:
-            quantidade = int(request.form.get("quantidade", "1"))
-            if quantidade < 1:
-                raise ValueError("A quantidade deve ser maior que zero.")
+            ids_produto = request.form.getlist("id_produto")
+            quantidades = request.form.getlist("quantidade")
+            if not ids_produto or len(ids_produto) != len(quantidades):
+                raise ValueError("Adicione pelo menos um produto ou serviço à venda.")
             id_vendedor = int(request.form["id_vendedor"])
             id_cliente = int(request.form["id_cliente"])
-            id_produto = int(request.form["id_produto"])
             data_venda = request.form["data_venda"]
             status = request.form["status"]
-            cursor.execute("SELECT * FROM produtos WHERE id_produto=%s FOR UPDATE", (id_produto,))
-            produto = cursor.fetchone()
-            if not produto:
-                raise ValueError("Selecione um produto válido.")
-            quantidade_decimal = Decimal(quantidade)
-            categoria_servico = produto["tipo"] == "Serviço"
-            custo_unitario = (Decimal(str(produto["custo_material"] or 0)) + Decimal(str(produto["mao_de_obra"] or 0))) if categoria_servico else Decimal(str(produto["custo_unitario"] or 0))
-            if status != "Cancelada" and categoria_servico:
-                cursor.execute("""SELECT pm.id_material,pm.quantidade,m.nome,m.quantidade_estoque
-                    FROM produto_materiais pm JOIN materiais m ON m.id_material=pm.id_material
-                    WHERE pm.id_produto=%s FOR UPDATE""", (id_produto,))
-                composicao = cursor.fetchall()
-                for material in composicao:
-                    requerido = Decimal(str(material["quantidade"])) * quantidade_decimal
-                    if Decimal(str(material["quantidade_estoque"])) < requerido:
-                        raise ValueError(f"Estoque insuficiente de {material['nome']}. Necessário: {requerido}.")
-            elif status != "Cancelada":
-                if Decimal(str(produto["estoque"] or 0)) < quantidade_decimal:
-                    raise ValueError(f"Estoque insuficiente de {produto['informacoes']}. Disponível: {produto['estoque']}.")
-            preco_unitario = Decimal(str(produto["preco"]))
-            valor = (preco_unitario * quantidade_decimal).quantize(Decimal("0.01"))
-            taxa_total = (valor * Decimal(str(produto["taxa_percentual"] or 0)) / Decimal("100")).quantize(Decimal("0.01"))
-            custo_total = (custo_unitario * quantidade_decimal).quantize(Decimal("0.01"))
-            if status != "Cancelada":
-                if categoria_servico:
+            if status not in ("Concluída", "Pendente", "Cancelada"):
+                raise ValueError("Selecione um status válido para a venda.")
+
+            itens = []
+            total_venda = Decimal("0.00")
+            custo_total_venda = Decimal("0.00")
+            taxas_total_venda = Decimal("0.00")
+            quantidade_total = 0
+            estoque_produtos_reservado = {}
+            estoque_materiais_reservado = {}
+
+            for id_produto_form, quantidade_form in zip(ids_produto, quantidades):
+                id_produto = int(id_produto_form)
+                quantidade = int(quantidade_form)
+                if quantidade < 1:
+                    raise ValueError("A quantidade de cada item deve ser maior que zero.")
+                cursor.execute("SELECT * FROM produtos WHERE id_produto=%s FOR UPDATE", (id_produto,))
+                produto = cursor.fetchone()
+                if not produto:
+                    raise ValueError("Um dos produtos selecionados não é válido.")
+
+                quantidade_decimal = Decimal(quantidade)
+                categoria_servico = produto["tipo"] == "Serviço"
+                custo_unitario = (Decimal(str(produto["custo_material"] or 0)) + Decimal(str(produto["mao_de_obra"] or 0))) if categoria_servico else Decimal(str(produto["custo_unitario"] or 0))
+                composicao = []
+                if status != "Cancelada" and categoria_servico:
+                    cursor.execute("""SELECT pm.id_material,pm.quantidade,m.nome,m.quantidade_estoque
+                        FROM produto_materiais pm JOIN materiais m ON m.id_material=pm.id_material
+                        WHERE pm.id_produto=%s FOR UPDATE""", (id_produto,))
+                    composicao = cursor.fetchall()
                     for material in composicao:
                         requerido = Decimal(str(material["quantidade"])) * quantidade_decimal
-                        cursor.execute("UPDATE materiais SET quantidade_estoque=quantidade_estoque-%s WHERE id_material=%s", (requerido, material["id_material"]))
-                else:
-                    cursor.execute("UPDATE produtos SET estoque=estoque-%s WHERE id_produto=%s", (quantidade_decimal, id_produto))
+                        reservado = estoque_materiais_reservado.get(material["id_material"], Decimal("0"))
+                        disponivel = Decimal(str(material["quantidade_estoque"])) - reservado
+                        if disponivel < requerido:
+                            raise ValueError(f"Estoque insuficiente de {material['nome']}. Necessário: {requerido}; disponível: {disponivel}.")
+                        estoque_materiais_reservado[material["id_material"]] = reservado + requerido
+                elif status != "Cancelada":
+                    reservado = estoque_produtos_reservado.get(id_produto, Decimal("0"))
+                    disponivel = Decimal(str(produto["estoque"] or 0)) - reservado
+                    if disponivel < quantidade_decimal:
+                        raise ValueError(f"Estoque insuficiente de {produto['informacoes']}. Necessário: {quantidade_decimal}; disponível: {disponivel}.")
+                    estoque_produtos_reservado[id_produto] = reservado + quantidade_decimal
+
+                preco_unitario = Decimal(str(produto["preco"])).quantize(Decimal("0.01"))
+                subtotal = (preco_unitario * quantidade_decimal).quantize(Decimal("0.01"))
+                custo_item = (custo_unitario * quantidade_decimal).quantize(Decimal("0.01"))
+                taxas_item = (subtotal * Decimal(str(produto["taxa_percentual"] or 0)) / Decimal("100")).quantize(Decimal("0.01"))
+                total_venda += subtotal
+                custo_total_venda += custo_item
+                taxas_total_venda += taxas_item
+                quantidade_total += quantidade
+                itens.append({"produto": produto, "quantidade": quantidade, "preco": preco_unitario,
+                              "subtotal": subtotal, "servico": categoria_servico, "composicao": composicao})
+
+            descricao_venda = ", ".join(f"{item['produto']['informacoes']} (x{item['quantidade']})" for item in itens)
             cursor.execute("""INSERT INTO vendas
                 (id_vendedor,id_cliente,descricao_venda,valor,data_venda,status,quantidade,custo_total,taxas_total)
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (id_vendedor,id_cliente,produto["informacoes"],valor,data_venda,status,quantidade,custo_total,taxa_total))
+                (id_vendedor,id_cliente,descricao_venda[:255],total_venda,data_venda,status,quantidade_total,custo_total_venda,taxas_total_venda))
+            id_venda = cursor.lastrowid
+
+            for item in itens:
+                produto = item["produto"]
+                cursor.execute("""INSERT INTO venda_itens
+                    (id_venda,id_produto,nome_produto,quantidade,preco_unitario,subtotal)
+                    VALUES (%s,%s,%s,%s,%s,%s)""",
+                    (id_venda,produto["id_produto"],produto["informacoes"],item["quantidade"],item["preco"],item["subtotal"]))
+                if status != "Cancelada":
+                    quantidade_decimal = Decimal(item["quantidade"])
+                    if item["servico"]:
+                        for material in item["composicao"]:
+                            requerido = Decimal(str(material["quantidade"])) * quantidade_decimal
+                            cursor.execute("UPDATE materiais SET quantidade_estoque=quantidade_estoque-%s WHERE id_material=%s", (requerido, material["id_material"]))
+                    else:
+                        cursor.execute("UPDATE produtos SET estoque=estoque-%s WHERE id_produto=%s", (quantidade_decimal, produto["id_produto"]))
             conexao.commit()
         except (ValueError, ArithmeticError, KeyError) as erro:
             conexao.rollback(); cursor.close(); conexao.close()
@@ -879,21 +931,15 @@ def registrar_vendas():
         flash("Venda registrada; estoque e custos atualizados." if status != "Cancelada" else "Venda cancelada registrada sem movimentar estoque.")
         return redirect(url_for("tela_vendas"))
 
-    # Busca no banco apenas os funcionários com o cargo 'Vendedor'
     cursor.execute("SELECT id_funcionario AS id_vendedor, nome FROM funcionario WHERE cargo = %s ORDER BY nome", ("Vendedor",))
     vendedores = cursor.fetchall()
-
-    cursor.execute("SELECT id_cliente, nome FROM cliente")
+    cursor.execute("SELECT id_cliente, nome FROM cliente ORDER BY nome")
     clientes = cursor.fetchall()
-
     cursor.execute("""SELECT id_produto,informacoes,preco,tipo,estoque,custo_unitario,custo_material,mao_de_obra,taxa_percentual,
         CASE WHEN tipo='Serviço' THEN COALESCE(custo_material,0)+COALESCE(mao_de_obra,0) ELSE COALESCE(custo_unitario,0) END AS custo_estimado
         FROM produtos ORDER BY informacoes""")
     produtos = cursor.fetchall()
-
-    cursor.close()
-    conexao.close()
-
+    cursor.close(); conexao.close()
     return render_template("registrar_vendas.html", vendedores=vendedores, clientes=clientes, produtos=produtos)
 
 if __name__ == "__main__":

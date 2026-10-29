@@ -253,3 +253,16 @@ PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @coluna = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vendas' AND COLUMN_NAME = 'taxas_total');
 SET @ddl = IF(@coluna = 0, 'ALTER TABLE vendas ADD COLUMN taxas_total DECIMAL(10,2) NULL DEFAULT NULL', 'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+
+-- Itens individuais de cada venda; o resumo continua na tabela vendas.
+CREATE TABLE IF NOT EXISTS venda_itens (
+    id_venda_item INT AUTO_INCREMENT PRIMARY KEY,
+    id_venda INT NOT NULL,
+    id_produto INT NULL,
+    nome_produto VARCHAR(100) NOT NULL,
+    quantidade INT NOT NULL,
+    preco_unitario DECIMAL(10,2) NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (id_venda) REFERENCES vendas(id_venda) ON DELETE CASCADE
+);
