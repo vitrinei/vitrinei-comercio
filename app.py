@@ -63,6 +63,13 @@ def preparar_schema():
             if cursor.fetchone() is None:
                 cursor.execute(comando)
                 print(f"Banco atualizado: coluna {tabela}.{coluna} criada.")
+        cursor.execute("SHOW INDEX FROM `usuario` WHERE Key_name = %s", ("uq_usuario_email",))
+        if cursor.fetchone() is None:
+            cursor.execute("SELECT 1 FROM usuario GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1 LIMIT 1")
+            if cursor.fetchone() is None:
+                cursor.execute("CREATE UNIQUE INDEX uq_usuario_email ON usuario (email)")
+            else:
+                print("Índice único de email não criado: existem emails duplicados na tabela usuario.")
         cursor.execute("SHOW COLUMNS FROM `produtos` LIKE %s", ("validade",))
         validade = cursor.fetchone()
         if validade and str(validade[2]).upper() == "NO":
@@ -398,11 +405,18 @@ def cadastrar_usuario():
         if len(cep) != 8:
             flash("Digite um CEP válido com 8 números.")
             return redirect(url_for("tela_cadastro"))
-        email = request.form["email"]
+        email = request.form["email"].strip().lower()
         senha = request.form["senha"]
 
         conexao = conectar()
         cursor = conexao.cursor()
+
+        cursor.execute("SELECT id_usuario FROM usuario WHERE LOWER(TRIM(email)) = %s LIMIT 1", (email,))
+        if cursor.fetchone():
+            cursor.close()
+            conexao.close()
+            flash("Este e-mail já está sendo utilizado. Tente outro e-mail ou faça login.")
+            return redirect(url_for("tela_cadastro"))
 
         sql = """INSERT INTO usuario (nome, cnpj, endereco, cep, numero, email, senha)
                  VALUES (%s, %s, %s, %s, %s, %s, %s)"""
@@ -416,6 +430,11 @@ def cadastrar_usuario():
         flash("Cadastro feito com sucesso! Faça login para entrar.")
         return redirect("/login")
     
+    except mysql.connector.IntegrityError as erro:
+        if "email" in str(erro).lower() or getattr(erro, "errno", None) == 1062:
+            flash("Este e-mail já está sendo utilizado. Tente outro e-mail ou faça login.")
+            return redirect(url_for("tela_cadastro"))
+        return f"Erro ao cadastrar usuário: {erro}"
     except Exception as erro:
         return f"Erro ao cadastrar usuário: {erro}"
 

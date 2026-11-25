@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS usuario (
     numero VARCHAR(20) NOT NULL,
     email VARCHAR(100) NOT NULL,
     senha VARCHAR(100) NOT NULL
+    ,UNIQUE KEY uq_usuario_email (email)
 );
 
 
